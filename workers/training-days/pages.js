@@ -54,10 +54,31 @@ export var SCAN_PAGE = `<!doctype html>
 <title>Training check-in</title>
 <style>${BASE_CSS}
   .big { font-size: 1.1rem; }
+  .qbtns { display: flex; gap: 10px; margin-top: 12px; }
+  .qbtns button { flex: 1; font-size: 1.1rem; padding: 14px; }
+  .linkbtn { display: block; width: 100%; margin-top: 12px; background: none; color: var(--blue); padding: 8px; text-decoration: underline; }
+  .pop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .pop[hidden] { display: none; }
+  .pop-box { width: 100%; max-width: 420px; margin: 0; }
+  .pop-box h2 { margin-top: 0; }
+  .pop input { width: 100%; font-size: 1.05rem; margin-top: 6px; }
+  .preview { background: #f4f4f4; border-radius: 8px; padding: 10px; margin: 10px 0; font-size: .95rem; }
+  .pop .request-btn { margin: 12px 0 0; width: 100%; cursor: pointer; }
+  .pop button.alt { width: 100%; margin-top: 8px; }
+  .err { color: var(--red); min-height: 1.2em; margin: 6px 0 0; font-size: .95rem; }
 </style></head>
 <body><main>
   <h1>Training check-in</h1>
-  <div class="card">
+
+  <div class="card" id="qCard">
+    <p class="big" style="margin:0">Did you play last year?</p>
+    <div class="qbtns">
+      <button type="button" id="yesBtn">Yes</button>
+      <button type="button" id="noBtn" class="alt">No</button>
+    </div>
+  </div>
+
+  <div class="card" id="pinCard" hidden>
     <form id="f">
       <label for="pin" class="muted">Enter your PIN</label>
       <div class="row" style="margin-top:6px">
@@ -67,13 +88,110 @@ export var SCAN_PAGE = `<!doctype html>
     </form>
     <p id="out" class="note big" aria-live="polite"></p>
   </div>
+
+  <button type="button" class="linkbtn" id="havePin">I have my PIN</button>
   <p class="muted">Tuesdays and Thursdays, 5:15pm to 7:00pm.</p>
-  <p class="request-hint">Request your PIN</p>
-  <a class="request-btn" href="sms:+61451612744?body=%E2%9A%A0%EF%B8%8F%E2%9E%96%EF%B8%8Finsert%20your%20name%E2%9E%96%EF%B8%8F%E2%9A%A0%EF%B8%8F">Request PIN</a>
   <img src="__BASE__/rego.jpg" alt="Training check-in" style="display:block;width:100%;height:auto;margin-top:16px;border-radius:12px">
 </main>
+
+<div class="pop" id="popYes" hidden>
+  <div class="card pop-box" role="dialog" aria-modal="true" aria-labelledby="yesTitle">
+    <h2 id="yesTitle">Request your PIN</h2>
+    <p class="muted" style="margin:0">Tap below to send the text. Your PIN will be texted back to you.</p>
+    <a class="request-btn" id="yesSms" href="#">Send text to request PIN</a>
+    <button type="button" class="alt" data-close>Close</button>
+  </div>
+</div>
+
+<div class="pop" id="popNo" hidden>
+  <div class="card pop-box" role="dialog" aria-modal="true" aria-labelledby="noTitle">
+    <h2 id="noTitle">Request your PIN</h2>
+    <label for="fullName" class="muted">Your first and last name</label>
+    <input id="fullName" type="text" autocomplete="name" autocapitalize="words" placeholder="e.g. Sam Smith">
+    <div class="preview" id="preview"></div>
+    <p class="err" id="nameErr" aria-live="polite"></p>
+    <button type="button" id="noSend" class="request-btn" disabled>Send text to request PIN</button>
+    <button type="button" class="alt" data-close>Cancel</button>
+  </div>
+</div>
+
 <script>
 var QR_TOKEN = '__QR_TOKEN__';
+var BASE = '__BASE__';
+var PIN_SMS = 'sms:+61451612744?body=%E2%9A%A0%EF%B8%8F%E2%9E%96%EF%B8%8Finsert%20your%20name%E2%9E%96%EF%B8%8F%E2%9A%A0%EF%B8%8F';
+
+function $(id) { return document.getElementById(id); }
+function showPop(id, on) { $(id).hidden = !on; }
+function cleanName(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+function nameOk(s) {
+  var n = cleanName(s);
+  var parts = n.split(' ');
+  return n.length >= 3 && n.length <= 60 && parts.length >= 2 && parts[0].length > 0 && parts[1].length > 0;
+}
+function noText(n) {
+  return "I didn't play last year and I'd like to request a pin. My name is " + (n || '[first and last name]') + '.';
+}
+function smsHref(text) { return 'sms:+61451612744?body=' + encodeURIComponent(text); }
+function logAnswer(answer, name) {
+  return fetch(BASE + '/api/pin-request', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ t: QR_TOKEN, answer: answer, name: name || '' })
+  }).then(function (r) { return r.json().catch(function () { return {}; }); });
+}
+
+$('yesSms').setAttribute('href', PIN_SMS);
+$('yesBtn').addEventListener('click', function () {
+  logAnswer('yes', '').catch(function () {});
+  showPop('popYes', true);
+});
+
+function updateNo() {
+  var n = cleanName($('fullName').value);
+  $('preview').textContent = noText(nameOk(n) ? n : '');
+  $('noSend').disabled = !nameOk(n);
+}
+$('noBtn').addEventListener('click', function () {
+  $('fullName').value = '';
+  $('nameErr').textContent = '';
+  updateNo();
+  showPop('popNo', true);
+  $('fullName').focus();
+});
+$('fullName').addEventListener('input', updateNo);
+
+$('noSend').addEventListener('click', function () {
+  var n = cleanName($('fullName').value);
+  $('nameErr').textContent = '';
+  if (!nameOk(n)) { $('nameErr').textContent = 'Enter your first and last name.'; return; }
+  var text = noText(n);
+  var btn = $('noSend');
+  btn.disabled = true;
+  logAnswer('no', n).then(function (d) {
+    if (d.status === 'bad_name') {
+      $('nameErr').textContent = d.message || 'Enter your first and last name.';
+      btn.disabled = false;
+      return;
+    }
+    window.location.href = smsHref(text);
+    btn.disabled = false;
+  }).catch(function () {
+    window.location.href = smsHref(text);
+    btn.disabled = false;
+  });
+});
+
+document.querySelectorAll('[data-close]').forEach(function (b) {
+  b.addEventListener('click', function () { showPop('popYes', false); showPop('popNo', false); });
+});
+
+$('havePin').addEventListener('click', function () {
+  $('qCard').hidden = true;
+  $('havePin').hidden = true;
+  $('pinCard').hidden = false;
+  $('pin').focus();
+});
+
 document.getElementById('f').addEventListener('submit', async function (e) {
   e.preventDefault();
   var pin = document.getElementById('pin').value.trim();
@@ -81,7 +199,7 @@ document.getElementById('f').addEventListener('submit', async function (e) {
   out.className = 'note big';
   out.textContent = 'Checking...';
   try {
-    var r = await fetch('__BASE__/api/scan',{ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pin, t: QR_TOKEN }) });
+    var r = await fetch(BASE + '/api/scan',{ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pin, t: QR_TOKEN }) });
     var d = await r.json();
     if (d.name) {
       out.innerHTML = '';
