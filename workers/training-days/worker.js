@@ -286,11 +286,8 @@ async function handlePinRequest(request, env, now) {
   }
   var answer = body.answer === "yes" ? "yes" : body.answer === "no" ? "no" : null;
   if (!answer) return json({ status: "bad", message: "Pick yes or no." }, 400);
-  var name = null;
-  if (answer === "no") {
-    name = cleanName(body.name);
-    if (!name) return json({ status: "bad_name", message: "Enter your first and last name." }, 400);
-  }
+  var name = cleanName(body.name);
+  if (!name) return json({ status: "bad_name", message: "Enter your first and last name." }, 400);
   await env.FLEXI.prepare("INSERT INTO training_pin_requests (session_date, requested_at, answer, name) VALUES (?1, ?2, ?3, ?4)")
     .bind(nextSessionDate(now), now.toISOString(), answer, name).run();
   return json({ status: "ok", name: name });

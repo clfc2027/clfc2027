@@ -97,9 +97,12 @@ export var SCAN_PAGE = `<!doctype html>
 <div class="pop" id="popYes" hidden>
   <div class="card pop-box" role="dialog" aria-modal="true" aria-labelledby="yesTitle">
     <h2 id="yesTitle">Request your PIN</h2>
-    <p class="muted" style="margin:0">Tap below to send the text. Your PIN will be texted back to you.</p>
-    <a class="request-btn" id="yesSms" href="#">Send text to request PIN</a>
-    <button type="button" class="alt" data-close>Close</button>
+    <label for="yesName" class="muted">Your first and last name</label>
+    <input id="yesName" type="text" autocomplete="name" autocapitalize="words" placeholder="e.g. Sam Smith">
+    <div class="preview" id="yesPreview"></div>
+    <p class="err" id="yesErr" aria-live="polite"></p>
+    <button type="button" id="yesSend" class="request-btn" disabled>Send text to request PIN</button>
+    <button type="button" class="alt" data-close>Cancel</button>
   </div>
 </div>
 
@@ -118,8 +121,6 @@ export var SCAN_PAGE = `<!doctype html>
 <script>
 var QR_TOKEN = '__QR_TOKEN__';
 var BASE = '__BASE__';
-var PIN_SMS = 'sms:+61451612744?body=%E2%9A%A0%EF%B8%8F%E2%9E%96%EF%B8%8Finsert%20your%20name%E2%9E%96%EF%B8%8F%E2%9A%A0%EF%B8%8F';
-
 function $(id) { return document.getElementById(id); }
 function showPop(id, on) { $(id).hidden = !on; }
 function cleanName(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
@@ -131,6 +132,7 @@ function nameOk(s) {
 function noText(n) {
   return "I didn't play last year and I'd like to request a pin. My name is " + (n || '[first and last name]') + '.';
 }
+function pinText(n) { return '\u26a0\ufe0f\u2796\ufe0f' + (n || 'insert your name') + '\u2796\ufe0f\u26a0\ufe0f'; }
 function smsHref(text) { return 'sms:+61451612744?body=' + encodeURIComponent(text); }
 function logAnswer(answer, name) {
   return fetch(BASE + '/api/pin-request', {
@@ -140,10 +142,38 @@ function logAnswer(answer, name) {
   }).then(function (r) { return r.json().catch(function () { return {}; }); });
 }
 
-$('yesSms').setAttribute('href', PIN_SMS);
+function updateYes() {
+  var n = cleanName($('yesName').value);
+  $('yesPreview').textContent = pinText(nameOk(n) ? n : '');
+  $('yesSend').disabled = !nameOk(n);
+}
 $('yesBtn').addEventListener('click', function () {
-  logAnswer('yes', '').catch(function () {});
+  $('yesName').value = '';
+  $('yesErr').textContent = '';
+  updateYes();
   showPop('popYes', true);
+  $('yesName').focus();
+});
+$('yesName').addEventListener('input', updateYes);
+$('yesSend').addEventListener('click', function () {
+  var n = cleanName($('yesName').value);
+  $('yesErr').textContent = '';
+  if (!nameOk(n)) { $('yesErr').textContent = 'Enter your first and last name.'; return; }
+  var text = pinText(n);
+  var btn = $('yesSend');
+  btn.disabled = true;
+  logAnswer('yes', n).then(function (d) {
+    if (d.status === 'bad_name') {
+      $('yesErr').textContent = d.message || 'Enter your first and last name.';
+      btn.disabled = false;
+      return;
+    }
+    window.location.href = smsHref(text);
+    btn.disabled = false;
+  }).catch(function () {
+    window.location.href = smsHref(text);
+    btn.disabled = false;
+  });
 });
 
 function updateNo() {
