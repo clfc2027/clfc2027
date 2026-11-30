@@ -621,6 +621,14 @@ export default {
       var method = request.method;
       var now = new Date();
 
+      // Direct workers.dev requests may only reach the QR check-in page, its image and its two calls.
+      // Gate requests (service binding from cockburnlakes.com) keep the club hostname, so they are not affected.
+      if (/\.workers\.dev$/i.test(url.hostname)) {
+        var directOk = (method === "GET" && (path === "/" || path === "/rego.jpg")) ||
+          (method === "POST" && (path === "/api/scan" || path === "/api/pin-request"));
+        if (!directOk) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+      }
+
       // The QR code (workers.dev/?t=<token>) bypasses the club gate and gets the check-in page.
       // The noticeboard lives behind the gate at cockburnlakes.com/training, so the open address sends other visitors there.
       if (method === "GET" && path === "/") {
