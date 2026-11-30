@@ -10,6 +10,8 @@ import { SCAN_PAGE, WALL_PAGE, ADMIN_PAGE, NOTICEBOARD_PAGE } from "./pages.js";
 // Bindings: TRAINING_DAY -> R2 bucket training-day (noticeboard header image, served at /noticeboard.png).
 // Noticeboard (/): players post an absence with their PIN. Writes training_absences, the same rows attendance credit reads.
 // Board clear and admin removals only hide names from the board (board_cleared_at, training_board_hidden). Absence rows are never deleted.
+// QR scan page asks "Did you play last year?". Yes or No is logged to training_pin_requests (POST /api/pin-request).
+// No also logs the typed first and last name, so an admin can list manual trainers in the D1 console.
 // Cron: "45 9 * * 4" UTC = Thursday 5:45pm Perth. Runs the count.
 // Cron: "0 0 * * 5" UTC = Friday 8:00am Perth. Clears the noticeboard.
 
@@ -42,7 +44,8 @@ var SCHEMA = [
   "CREATE TABLE IF NOT EXISTS training_wheel_rounds (round INTEGER PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL, spun_at TEXT, winner_member_id INTEGER)",
   "CREATE TABLE IF NOT EXISTS training_wheel_entries (round INTEGER NOT NULL, slot INTEGER NOT NULL, member_id INTEGER NOT NULL, run_start TEXT NOT NULL, milestone INTEGER NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (round, slot), UNIQUE (member_id, run_start, milestone))",
   "CREATE TABLE IF NOT EXISTS training_pin_attempts (ip TEXT NOT NULL, attempted_at TEXT NOT NULL, ok INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS training_board_hidden (session_date TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY (session_date, member_id))"
+  "CREATE TABLE IF NOT EXISTS training_board_hidden (session_date TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY (session_date, member_id))",
+  "CREATE TABLE IF NOT EXISTS training_pin_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, requested_at TEXT NOT NULL, answer TEXT NOT NULL, name TEXT)"
 ];
 
 var schemaReady = false;
@@ -265,6 +268,29 @@ async function handleAbsence(request, env, now) {
   await env.FLEXI.prepare("INSERT INTO training_absences (session_date, member_id, posted_at) VALUES (?1, ?2, ?3) ON CONFLICT(session_date, member_id) DO UPDATE SET posted_at = excluded.posted_at")
     .bind(target, member.id, now.toISOString()).run();
   return json({ status: "ok", name: name, message: "Noted. You are down as not attending " + prettyDate(target) + "." });
+}
+
+// ---------- no-PIN request (QR page: "Did you play last year?") ----------
+
+// First and last name, letters only (with ' - and unicode letters), at least two words.
+function cleanName(raw) {
+  var s = String(raw || "").replace(/\s+/g, " ").trim();
+  if (s.length < 3 || s.length > 60) return null;
+  return /^\p{L}+(?:['’-]\p{L}+)*(?: \p{L}+(?:['’-]\p{L}+)*)+$/u.test(s) ? s : null;
+}
+
+async function handlePinRequest(request, env, now) {
+  var body = await readBody(request);
+  if (!qrTokenOk(body.t, env)) {
+    return json({ status: "no_qr", message: "Scan the training QR code to check in." }, 403);
+  }
+  var answer = body.answer === "yes" ? "yes" : body.answer === "no" ? "no" : null;
+  if (!answer) return json({ status: "bad", message: "Pick yes or no." }, 400);
+  var name = cleanName(body.name);
+  if (!name) return json({ status: "bad_name", message: "Enter your first and last name." }, 400);
+  await env.FLEXI.prepare("INSERT INTO training_pin_requests (session_date, requested_at, answer, name) VALUES (?1, ?2, ?3, ?4)")
+    .bind(nextSessionDate(now), now.toISOString(), answer, name).run();
+  return json({ status: "ok", name: name });
 }
 
 // ---------- noticeboard ----------
@@ -613,6 +639,7 @@ export default {
       if (method === "GET" && path === "/api/attendance") return json(publicView(await computeAttendance(env, now)));
       if (method === "POST" && path === "/api/scan") return handleScan(request, env, now);
       if (method === "POST" && path === "/api/absence") return handleAbsence(request, env, now);
+      if (method === "POST" && path === "/api/pin-request") return handlePinRequest(request, env, now);
       if (path.indexOf("/api/admin/") === 0) return handleAdmin(request, env, url, now);
       return json({ error: "Not found" }, 404);
     } catch (err) {
