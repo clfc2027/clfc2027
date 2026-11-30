@@ -290,7 +290,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   <div id="rows"></div>
 </div>
 <p id="msg" class="msg" aria-live="polite"></p>
-<a class="att-link" href="__BASE__/attendance"><img src="__BASE__/attendance-icon.png" alt="Attendance" style="display:block;width:100%;max-width:520px;height:auto;margin:16px auto 0"></a>
+<a class="att-link" href="__BASE__/attendance" style="display:block;width:130px;margin:16px auto 0;padding:6px;background:#fff;border:3px solid #0b2a6b;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.25);line-height:0"><img src="__BASE__/attendance-icon.png" alt="Who's training" style="display:block;width:100%;height:auto;border-radius:8px"></a>
 <a class="hub-link" href="https://cockburnlakes.com/">Return to hub</a>
 <script>
 function $(id) { return document.getElementById(id); }
