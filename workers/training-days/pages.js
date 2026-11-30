@@ -290,6 +290,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   <div id="rows"></div>
 </div>
 <p id="msg" class="msg" aria-live="polite"></p>
+<a class="att-link" href="__BASE__/attendance"><img src="__BASE__/attendance-icon.png" alt="Attendance" style="display:block;width:100%;max-width:520px;height:auto;margin:16px auto 0"></a>
 <a class="hub-link" href="https://cockburnlakes.com/">Return to hub</a>
 <script>
 function $(id) { return document.getElementById(id); }
@@ -345,6 +346,7 @@ export var WALL_PAGE = `<!doctype html>
 <title>Training attendance</title>
 <style>${BASE_CSS}${TIER_CSS}${WHEEL_CSS}</style></head>
 <body><main>
+  <img src="__BASE__/attendance-page.png" alt="Attendance" style="display:block;width:100%;height:auto;margin:0 0 12px;border-radius:12px">
   <h1>Training attendance</h1>
   <div class="card"><ul id="list"><li class="empty">Loading...</li></ul></div>
   <div class="card key">
