@@ -290,7 +290,11 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   <div id="rows"></div>
 </div>
 <p id="msg" class="msg" aria-live="polite"></p>
-<a class="att-link" href="__BASE__/attendance" style="display:block;width:130px;margin:16px auto 0;padding:6px;background:#fff;border:3px solid #0b2a6b;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.25);line-height:0"><img src="__BASE__/attendance-icon.png" alt="Who's training" style="display:block;width:100%;height:auto;border-radius:8px"></a>
+<div style="text-align:center;margin-top:16px">
+<style>@keyframes attPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
+<a class="att-link" href="__BASE__/attendance" style="display:inline-block;width:130px;padding:6px;background:#fff;border:3px solid #ffd700;border-radius:14px;line-height:0;animation:attPulse 1.8s ease-in-out infinite"><img src="__BASE__/attendance-icon.png" alt="Who's training" style="display:block;width:100%;height:auto;border-radius:8px"></a>
+<p style="margin:8px 0 0;font-weight:600;color:#0b2a6b">Who's training? Tap to see the attendance board.</p>
+</div>
 <a class="hub-link" href="https://cockburnlakes.com/">Return to hub</a>
 <script>
 function $(id) { return document.getElementById(id); }
