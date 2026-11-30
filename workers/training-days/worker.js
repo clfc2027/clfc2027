@@ -422,8 +422,8 @@ async function computeAttendance(env, now) {
 
 function publicView(att) {
   return {
-    // Wall only shows people on 5 or more in a row.
-    members: att.members.filter(function (m) { return m.tier; }).map(function (m) {
+    // Wall shows every check-in. Colour (tier) still comes from a streak of 5 or more in a row.
+    members: att.members.map(function (m) {
       return { name: m.name, sessions: m.sessions, tier: m.tier };
     }),
     wheel: att.wheel
