@@ -217,7 +217,9 @@ async function handleScan(request, env, now) {
     return json({ status: "locked", message: "Too many attempts. Try again in 15 minutes." }, 429);
   }
   var p = perthParts(now);
-  if (!isOpen(p)) {
+  // checkin_any_time = "on" (training_settings) opens check-in at any time and on any day, for the rest of the season.
+  var anyTime = (await getSettings(env)).checkin_any_time === "on";
+  if (!anyTime && !isOpen(p)) {
     return json({ status: "closed", message: "Check-in is open Tuesdays and Thursdays, 5:15pm to 7:00pm." });
   }
   var member = await findMember(env, String(body.pin || "").trim());
@@ -225,9 +227,12 @@ async function handleScan(request, env, now) {
   if (!member) {
     return json({ status: "bad_pin", message: "PIN not recognised." }, 401);
   }
-  var w = sessionWindow(p.ymd);
-  await env.FLEXI.prepare("INSERT OR IGNORE INTO training_sessions (session_date, window_start, window_end, created_at) VALUES (?1, ?2, ?3, ?4)")
-    .bind(p.ymd, w.start, w.end, now.toISOString()).run();
+  // Only Tuesday and Thursday make a session (streaks and the wheel). Other-day check-ins are recorded but don't create a session.
+  if (TRAINING_DOWS.indexOf(p.dow) !== -1) {
+    var w = sessionWindow(p.ymd);
+    await env.FLEXI.prepare("INSERT OR IGNORE INTO training_sessions (session_date, window_start, window_end, created_at) VALUES (?1, ?2, ?3, ?4)")
+      .bind(p.ymd, w.start, w.end, now.toISOString()).run();
+  }
   var res = await env.FLEXI.prepare("INSERT OR IGNORE INTO training_checkins (session_date, member_id, scanned_at) VALUES (?1, ?2, ?3)")
     .bind(p.ymd, member.id, now.toISOString()).run();
   var name = (member.first_name + " " + member.last_name).trim();
