@@ -132,7 +132,7 @@ function nameOk(s) {
 function noText(n) {
   return "I didn't play last year and I'd like to request a pin. My name is " + (n || '[first and last name]') + '.';
 }
-function pinText(n) { return '\u26a0\ufe0f\u2796\ufe0f' + (n || 'insert your name') + '\u2796\ufe0f\u26a0\ufe0f'; }
+function pinText(n) { return '\u26a0\ufe0f\u2796\ufe0f ' + (n || '[first and last name]') + ' is requesting their PIN \u2796\ufe0f\u26a0\ufe0f'; }
 function smsHref(text) { return 'sms:+61451612744?body=' + encodeURIComponent(text); }
 function logAnswer(answer, name) {
   return fetch(BASE + '/api/pin-request', {
