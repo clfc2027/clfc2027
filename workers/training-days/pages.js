@@ -344,11 +344,17 @@ setInterval(loadBoard, 60000);
 export var WALL_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Training attendance</title>
-<style>${BASE_CSS}${TIER_CSS}${WHEEL_CSS}</style></head>
+<style>${BASE_CSS}${TIER_CSS}${WHEEL_CSS}
+  /* The poster is the background. Positions are percentages of the poster (1024 x 1536). */
+  .poster { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1024 / 1536; background: #fff url('__BASE__/attendance-page.png') center / 100% 100% no-repeat; container-type: inline-size; overflow: hidden; }
+  .cell { position: absolute; height: 2.3%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 3.1cqw; font-weight: 600; color: #0b2a6b; }
+  .cell.nm { width: 28.4%; padding-left: 1.2%; }
+  .cell.ss { width: 11%; justify-content: center; font-variant-numeric: tabular-nums; }
+  .cell .n { overflow: hidden; text-overflow: ellipsis; }
+  .key-ol { margin: 0; }
+</style></head>
 <body><main>
-  <img src="__BASE__/attendance-page.png" alt="Attendance" style="display:block;width:100%;height:auto;margin:0 0 12px;border-radius:12px">
-  <h1>Training attendance</h1>
-  <div class="card"><ul id="list"><li class="empty">Loading...</li></ul></div>
+  <div class="poster" id="poster"></div>
   <div class="card key">
     <ul>
       <li class="m t-red"><span class="n">5 Sessions Straight</span></li>
@@ -361,10 +367,29 @@ export var WALL_PAGE = `<!doctype html>
   <div class="card" id="wheel"></div>
 </main>
 <script>
+// Poster row centres (percent of height): row 1 at 30.3%, row 20 at 84.0%. Left column is 1 to 20, right is 21 to 40.
+var FIRST_ROW = 30.3;
+var ROW_STEP = (84.0 - 30.3) / 19;
+var COLS = [
+  { nameLeft: 8.3, sessLeft: 37.4 },
+  { nameLeft: 57.9, sessLeft: 86.7 }
+];
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
+}
+function placeRow(i, m) {
+  var col = i < 20 ? COLS[0] : COLS[1];
+  var idx = i % 20;
+  var top = (FIRST_ROW + idx * ROW_STEP) - 1.15;
+  var tier = m.tier || 'none';
+  return '<div class="cell nm t-' + tier + '" style="left:' + col.nameLeft + '%;top:' + top + '%"><span class="n">' + esc(m.name) + '</span></div>' +
+    '<div class="cell ss" style="left:' + col.sessLeft + '%;top:' + top + '%">' + m.sessions + '</div>';
+}
+function renderPoster(members) {
+  var top40 = members.slice(0, 40);
+  document.getElementById('poster').innerHTML = top40.map(function (m, i) { return placeRow(i, m); }).join('');
 }
 function renderWheel(wheel) {
   var box = document.getElementById('wheel');
@@ -390,13 +415,10 @@ async function load() {
   try {
     var r = await fetch('__BASE__/api/attendance');
     var d = await r.json();
-    var list = d.members.map(function (m) {
-      return '<li class="m t-' + (m.tier || 'none') + '"><span class="n">' + esc(m.name) + '</span><span class="c">' + m.sessions + '</span></li>';
-    }).join('');
-    document.getElementById('list').innerHTML = list || '<li class="empty">No sessions logged yet.</li>';
+    renderPoster(d.members);
     renderWheel(d.wheel);
   } catch (err) {
-    document.getElementById('list').innerHTML = '<li class="empty">Could not load attendance.</li>';
+    document.getElementById('poster').innerHTML = '';
   }
 }
 load();
