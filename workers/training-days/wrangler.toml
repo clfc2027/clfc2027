@@ -3,8 +3,8 @@ name = "training-days"
 main = "worker.js"
 compatibility_date = "2026-08-31" # TODO: confirm in dashboard Settings
 
-# Members reach this only through cockburnlakes.com (behind the club gate), never the workers.dev address.
-workers_dev = false
+# workers.dev is on for the training QR link (?t=<token>), which bypasses the club gate. Member pages go through cockburnlakes.com.
+workers_dev = true
 preview_urls = false
 
 # Member PIN check only (member_directory). Nothing is written here.
