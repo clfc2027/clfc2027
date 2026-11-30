@@ -630,9 +630,9 @@ export default {
       }
       if (method === "GET" && path === "/api/board") return json(publicBoard(await boardView(env, now)));
       if (method === "GET" && path === "/rego.jpg") {
-        var img = await env.REGO.get("Screenshot_20261125_071551_Picsart.jpg");
+        var img = await env.TRAINING_DAY.get("training-update.png");
         if (!img) return new Response("Not found", { status: 404 });
-        return new Response(img.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" } });
+        return new Response(img.body, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" } });
       }
       if (method === "GET" && path === "/attendance") return pageFor(WALL_PAGE, base);
       if (method === "GET" && path === "/admin") return pageFor(ADMIN_PAGE, base);
