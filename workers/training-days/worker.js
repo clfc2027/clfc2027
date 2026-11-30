@@ -630,7 +630,7 @@ export default {
       }
       if (method === "GET" && path === "/api/board") return json(publicBoard(await boardView(env, now)));
       if (method === "GET" && path === "/rego.jpg") {
-        var img = await env.REGO.get("training-update.png");
+        var img = await env.TRAINING_DAY.get("training-update.png");
         if (!img) return new Response("Not found", { status: 404 });
         return new Response(img.body, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" } });
       }
