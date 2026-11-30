@@ -82,7 +82,7 @@ export var SCAN_PAGE = `<!doctype html>
     <form id="f">
       <label for="pin" class="muted">Enter your PIN</label>
       <div class="row" style="margin-top:6px">
-        <input id="pin" type="tel" inputmode="numeric" autocomplete="off" required style="flex:1">
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off" required style="flex:1">
         <button type="submit">Check in</button>
       </div>
     </form>
@@ -283,7 +283,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
 <body>
 <div class="board">
   <form id="postForm" class="abs postform" autocomplete="off">
-    <input id="pin" type="tel" inputmode="numeric" autocomplete="off" aria-label="PIN">
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
     <button id="submit" type="submit" aria-label="Submit">Submit</button>
   </form>
   <div id="sessionLabel"></div>
