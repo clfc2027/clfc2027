@@ -226,6 +226,16 @@ async function login(request, env) {
   });
 }
 
+export function trainingQrOpen(request, url, env) {
+  const path = url.pathname;
+  if (request.method === "GET" && (path === "/training" || path === "/training/")) {
+    return !!env.QR_TOKEN && constantTimeEqual(url.searchParams.get("t") || "", env.QR_TOKEN);
+  }
+  if (request.method === "GET" && path === "/training/rego.jpg") return true;
+  if (request.method === "POST" && (path === "/training/api/scan" || path === "/training/api/pin-request")) return true;
+  return false;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -265,6 +275,10 @@ export default {
     if (path === "/gate/logout" && request.method === "POST") {
       return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
     }
+
+    // Training check-in QR goes to cockburnlakes.com/training?t=<token>. Only the check-in page, its image and its
+    // two calls are let through without a session. The training Worker checks the token on the calls itself.
+    if (trainingQrOpen(request, url, env)) return env.TRAINING.fetch(request);
 
     const token = readCookie(request, COOKIE);
     const signedIn = await sessionValid(env.SESSION_SECRET, token);
