@@ -222,12 +222,10 @@ async function handleScan(request, env, now) {
   if (!member) {
     return json({ status: "bad_pin", message: "PIN not recognised." }, 401);
   }
-  // Only Tuesday and Thursday make a session (streaks and the wheel). Other-day check-ins are recorded but don't create a session.
-  if (TRAINING_DOWS.indexOf(p.dow) !== -1) {
-    var w = sessionWindow(p.ymd);
-    await env.FLEXI.prepare("INSERT OR IGNORE INTO training_sessions (session_date, window_start, window_end, created_at) VALUES (?1, ?2, ?3, ?4)")
-      .bind(p.ymd, w.start, w.end, now.toISOString()).run();
-  }
+  // Any check-in day is a session (streaks, the wheel and the Thursday count).
+  var w = sessionWindow(p.ymd);
+  await env.FLEXI.prepare("INSERT OR IGNORE INTO training_sessions (session_date, window_start, window_end, created_at) VALUES (?1, ?2, ?3, ?4)")
+    .bind(p.ymd, w.start, w.end, now.toISOString()).run();
   var res = await env.FLEXI.prepare("INSERT OR IGNORE INTO training_checkins (session_date, member_id, scanned_at) VALUES (?1, ?2, ?3)")
     .bind(p.ymd, member.id, now.toISOString()).run();
   var name = (member.first_name + " " + member.last_name).trim();
