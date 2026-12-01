@@ -295,6 +295,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
 <p style="margin:8px 0 0;font-weight:600;color:#0b2a6b">Who's training? Tap to see the attendance board.</p>
 </div>
 <a class="hub-link" href="https://cockburnlakes.com/">Return to hub</a>
+<a class="hub-link" href="__BASE__/admin">Admin</a>
 <script>
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -368,6 +369,7 @@ export var WALL_PAGE = `<!doctype html>
   </div>
   <h2>The wheel</h2>
   <div class="card" id="wheel"></div>
+  <a class="hub-link" href="__BASE__/admin">Admin</a>
 </main>
 <script>
 // Poster row centres (percent of height): row 1 at 30.3%, row 20 at 84.0%. Left column is 1 to 20, right is 21 to 40.
