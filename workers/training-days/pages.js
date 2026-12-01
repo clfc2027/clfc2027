@@ -90,7 +90,6 @@ export var SCAN_PAGE = `<!doctype html>
   </div>
 
   <button type="button" class="linkbtn" id="havePin">I have my PIN</button>
-  <p class="muted">Tuesdays and Thursdays, 5:15pm to 7:00pm.</p>
   <img src="__BASE__/rego.jpg" alt="Training check-in" style="display:block;width:100%;height:auto;margin-top:16px;border-radius:12px">
 </main>
 

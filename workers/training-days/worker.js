@@ -217,11 +217,6 @@ async function handleScan(request, env, now) {
     return json({ status: "locked", message: "Too many attempts. Try again in 15 minutes." }, 429);
   }
   var p = perthParts(now);
-  // checkin_any_time = "on" (training_settings) opens check-in at any time and on any day, for the rest of the season.
-  var anyTime = (await getSettings(env)).checkin_any_time === "on";
-  if (!anyTime && !isOpen(p)) {
-    return json({ status: "closed", message: "Check-in is open Tuesdays and Thursdays, 5:15pm to 7:00pm." });
-  }
   var member = await findMember(env, String(body.pin || "").trim());
   await logPinAttempt(env, ip, !!member, now);
   if (!member) {
