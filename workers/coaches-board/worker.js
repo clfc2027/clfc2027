@@ -500,6 +500,7 @@ function spinRandomIndex(n) {
 async function spinWheel(env) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const remaining = await spinRemaining(env);
+    if (remaining.length === 1) throw httpError("The last name stays on the wheel until it is reset.", 409);
     if (!remaining.length) throw httpError("Everyone has had their spin.", 409);
     const pick = remaining[spinRandomIndex(remaining.length)];
     const res = await env.FLEXI.prepare(
