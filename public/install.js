@@ -11,7 +11,7 @@
   whatBtn.className = 'a2hs-btn a2hs-what';
   whatBtn.textContent = 'WHAT IS THIS';
   whatBtn.addEventListener('click', () => {
-    window.open('https://claude.ai/artifact/QMwWfkifWdSTXNthNTKy31', '_blank', 'noopener');
+    window.open('/light-read', '_blank', 'noopener');
   });
   // Sits just below the install slot, outside it, so it stays when the install button is removed.
   if (whatSlot) {
