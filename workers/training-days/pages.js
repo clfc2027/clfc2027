@@ -281,21 +281,6 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   .hub-link { display: block; max-width: 520px; margin: 16px auto 24px; padding: 12px 14px; text-align: center; border-radius: 8px; background: #fff; color: #0b2a6b; font-weight: 700; font-size: 16px; text-decoration: none; }
 </style></head>
 <body>
-<style>
-  .qmenu { position: fixed; top: 10px; right: 10px; z-index: 50; }
-  .qmenu summary { list-style: none; cursor: pointer; background: #0b2a6b; color: #fff; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .9rem; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-  .qmenu summary::-webkit-details-marker { display: none; }
-  .qmenu nav { position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 2px solid #0b2a6b; border-radius: 12px; min-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,.25); display: flex; flex-direction: column; overflow: hidden; }
-  .qmenu nav a { padding: 10px 14px; color: #0b2a6b; text-decoration: none; font-weight: 600; border-bottom: 1px solid #e3e8f2; }
-  .qmenu nav a:last-child { border-bottom: 0; }
-  .qmenu nav a:hover { background: #eef3ff; }
-</style>
-<details class="qmenu"><summary>Menu</summary><nav>
-  <a href="__BASE__/">Training days</a>
-  <a href="__BASE__/attendance">Who's training</a>
-  <a href="__BASE__/admin">Admin</a>
-  <a href="https://cockburnlakes.com/">Return to hub</a>
-</nav></details>
 
 <div class="board">
   <form id="postForm" class="abs postform" autocomplete="off">
@@ -377,21 +362,6 @@ export var WALL_PAGE = `<!doctype html>
   .key-ol { margin: 0; }
 </style></head>
 <body>
-<style>
-  .qmenu { position: fixed; top: 10px; right: 10px; z-index: 50; }
-  .qmenu summary { list-style: none; cursor: pointer; background: #0b2a6b; color: #fff; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .9rem; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-  .qmenu summary::-webkit-details-marker { display: none; }
-  .qmenu nav { position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 2px solid #0b2a6b; border-radius: 12px; min-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,.25); display: flex; flex-direction: column; overflow: hidden; }
-  .qmenu nav a { padding: 10px 14px; color: #0b2a6b; text-decoration: none; font-weight: 600; border-bottom: 1px solid #e3e8f2; }
-  .qmenu nav a:last-child { border-bottom: 0; }
-  .qmenu nav a:hover { background: #eef3ff; }
-</style>
-<details class="qmenu"><summary>Menu</summary><nav>
-  <a href="__BASE__/">Training days</a>
-  <a href="__BASE__/attendance">Who's training</a>
-  <a href="__BASE__/admin">Admin</a>
-  <a href="https://cockburnlakes.com/">Return to hub</a>
-</nav></details>
 <main>
   <div class="poster" id="poster"></div>
   <p style="text-align:center;margin:12px 0"><a href="__BASE__/" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Back to training days</a></p>
