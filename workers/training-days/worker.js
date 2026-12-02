@@ -653,7 +653,7 @@ export default {
       if (method === "GET" && path === "/") {
         if (qrTokenOk(url.searchParams.get("t"), env)) return pageFor(SCAN_PAGE.replace("__QR_TOKEN__", env.QR_TOKEN), base);
         if (!base) return new Response(null, { status: 302, headers: { Location: "https://cockburnlakes.com/training", "Cache-Control": "no-store" } });
-        return pageFor(NOTICEBOARD_PAGE, base);
+        return pageFor(WALL_PAGE, base);
       }
       if (method === "GET" && path === "/noticeboard.png") {
         var nbImg = await env.TRAINING_DAY.get("file_000000008e888212a9d8b7c158b5c3e5.png");
@@ -672,6 +672,7 @@ export default {
         return new Response(img.body, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" } });
       }
       if (method === "GET" && path === "/attendance") return pageFor(WALL_PAGE, base);
+      if (method === "GET" && path === "/absence") return pageFor(NOTICEBOARD_PAGE, base);
       if (method === "GET" && path === "/admin") return pageFor(ADMIN_PAGE, base);
       if (method === "GET" && path === "/api/attendance") return json(publicView(await computeAttendance(env, now)));
       if (method === "POST" && path === "/api/scan") return handleScan(request, env, now);

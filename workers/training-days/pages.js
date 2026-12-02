@@ -307,11 +307,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
 </div>
 <p id="msg" class="msg" aria-live="polite"></p>
 <div id="nextSession" style="text-align:center;font-weight:700;color:#0b2a6b;margin:14px 0 0;font-size:1.1rem"></div>
-<div style="text-align:center;margin-top:16px">
-<style>@keyframes attPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
-<a class="att-link" href="__BASE__/attendance" style="display:inline-block;width:130px;padding:6px;background:#fff;border:3px solid #ffd700;border-radius:14px;line-height:0;animation:attPulse 1.8s ease-in-out infinite"><img src="__BASE__/attendance-icon.png" alt="Who's training" style="display:block;width:100%;height:auto;border-radius:8px"></a>
-<p style="margin:8px 0 0;font-weight:600;color:#0b2a6b">Who's training? Tap to see the attendance board.</p>
-</div>
+<div style="text-align:center;margin-top:16px"><a href="__BASE__/attendance" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Return to Attendance</a></div>
 <a class="hub-link" href="https://cockburnlakes.com/">Return to hub</a>
 <a class="hub-link" href="__BASE__/admin">Admin</a>
 <script>
@@ -394,7 +390,8 @@ export var WALL_PAGE = `<!doctype html>
 </nav></details>
 <main>
   <div class="poster" id="poster"></div>
-  <p style="text-align:center;margin:12px 0"><a href="__BASE__/" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Back to training days</a></p>
+  <p style="text-align:center;margin:12px 0"><a href="__BASE__/absence" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Absence</a></p>
+  <p style="text-align:center;margin:12px 0"><a href="https://cockburnlakes.com/" style="display:inline-block;padding:10px 16px;background:#fff;color:#0b2a6b;border:2px solid #0b2a6b;border-radius:10px;font-weight:700;text-decoration:none">Return to hub</a></p>
   <div class="card key">
     <ul>
       <li class="m t-red"><span class="n">5 Sessions Straight</span></li>
