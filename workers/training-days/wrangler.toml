@@ -33,6 +33,6 @@ bucket_name = "training-day"
 # Thursday 5:45pm Perth (UTC+8) = 09:45 UTC on Thursday. Runs the count.
 # Friday 8:00am Perth (UTC+8) = 00:00 UTC on Friday. Clears the noticeboard.
 [triggers]
-crons = ["45 9 * * 4", "0 0 * * 5"]
+crons = ["45 9 * * 4"]
 
 # Secrets (dashboard, not in this file): ADMIN_PASSCODE

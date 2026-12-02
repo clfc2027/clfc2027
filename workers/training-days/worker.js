@@ -9,11 +9,10 @@ import { SCAN_PAGE, WALL_PAGE, ADMIN_PAGE, NOTICEBOARD_PAGE } from "./pages.js";
 // Attendance credit is computed in shared/training-credit.js, so the duty randomiser reads the same rule.
 // Bindings: TRAINING_DAY -> R2 bucket training-day (noticeboard header image, served at /noticeboard.png).
 // Noticeboard (/): players post an absence with their PIN. Writes training_absences, the same rows attendance credit reads.
-// Board clear and admin removals only hide names from the board (board_cleared_at, training_board_hidden). Absence rows are never deleted.
+// The board only clears when an admin presses Clear board now (board_cleared_at). Admin removals hide names from the board (training_board_hidden). Absence rows are never deleted.
 // QR scan page asks "Did you play last year?". Yes or No is logged to training_pin_requests (POST /api/pin-request).
 // No also logs the typed first and last name, so an admin can list manual trainers in the D1 console.
 // Cron: "45 9 * * 4" UTC = Thursday 5:45pm Perth. Runs the count.
-// Cron: "0 0 * * 5" UTC = Friday 8:00am Perth. Clears the noticeboard.
 
 var TZ_OFFSET_MS = 8 * 3600 * 1000; // Perth, UTC+8, no daylight saving
 var TRAINING_DOWS = [2, 4]; // Tuesday, Thursday (Date.getUTCDay values)
@@ -660,11 +659,6 @@ export default {
 
   async scheduled(event, env) {
     await ensureSchema(env);
-    if (event.cron === "0 0 * * 5") {
-      // Friday 8am Perth: clear the noticeboard. Display only, the absence rows stay for credit.
-      await setSetting(env, "board_cleared_at", new Date().toISOString());
-      return;
-    }
     await runCount(env, new Date());
   }
 };
