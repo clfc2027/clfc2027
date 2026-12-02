@@ -233,7 +233,7 @@ async function handleScan(request, env, now) {
   return json({
     status: duplicate ? "duplicate" : "ok",
     name: name,
-    message: duplicate ? "You are already checked in for today." : scanMessage(p.minutes)
+    message: duplicate ? "Attendance already recorded for today." : "Attendance recorded"
   });
 }
 
