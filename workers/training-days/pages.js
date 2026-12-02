@@ -269,7 +269,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   #submit { position: absolute; pointer-events: auto; left: 70.1%; top: 36.5%; width: 26.6%; height: 6.0%; border: 0; border-radius: 0; padding: 0; background: transparent; color: transparent; cursor: pointer; }
   #submit:disabled { cursor: default; }
   #sessionLabel { position: absolute; left: 60%; top: 44.6%; width: 35%; height: 4.8%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 3.3cqw; text-align: center; white-space: nowrap; overflow: hidden; }
-  #rows { position: absolute; left: 2.8%; top: 49.7%; width: 94.2%; height: 36.2%; overflow-y: auto; background: #fff; }
+  #rows { position: absolute; left: 2.8%; top: 49.7%; width: 94.2%; height: 30%; overflow-y: auto; background: #fff; }
   .r { display: grid; grid-template-columns: 49.8% 50.2%; height: 5.2cqw; }
   .r:nth-child(odd) { background: #ffffff; }
   .r:nth-child(even) { background: #d7e5f7; }
