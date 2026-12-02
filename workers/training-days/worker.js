@@ -44,7 +44,8 @@ var SCHEMA = [
   "CREATE TABLE IF NOT EXISTS training_wheel_entries (round INTEGER NOT NULL, slot INTEGER NOT NULL, member_id INTEGER NOT NULL, run_start TEXT NOT NULL, milestone INTEGER NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (round, slot), UNIQUE (member_id, run_start, milestone))",
   "CREATE TABLE IF NOT EXISTS training_pin_attempts (ip TEXT NOT NULL, attempted_at TEXT NOT NULL, ok INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS training_board_hidden (session_date TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY (session_date, member_id))",
-  "CREATE TABLE IF NOT EXISTS training_pin_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, requested_at TEXT NOT NULL, answer TEXT NOT NULL, name TEXT)"
+  "CREATE TABLE IF NOT EXISTS training_pin_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, requested_at TEXT NOT NULL, answer TEXT NOT NULL, name TEXT)",
+  "CREATE TABLE IF NOT EXISTS training_missing_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT NOT NULL, member_id INTEGER NOT NULL, requested_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending')"
 ];
 
 var schemaReady = false;
@@ -288,6 +289,41 @@ async function handlePinRequest(request, env, now) {
   await env.FLEXI.prepare("INSERT INTO training_pin_requests (session_date, requested_at, answer, name) VALUES (?1, ?2, ?3, ?4)")
     .bind(nextSessionDate(now), now.toISOString(), answer, name).run();
   return json({ status: "ok", name: name });
+}
+
+// A member who trained but isn't on the list enters their PIN. The request waits for admin approval.
+async function handleMissingCheckin(request, env, now) {
+  var ip = clientIp(request);
+  if (await pinLocked(env, ip, now)) {
+    return json({ status: "locked", message: "Too many attempts. Try again in 15 minutes." }, 429);
+  }
+  var body = await readBody(request);
+  var member = await findMember(env, String(body.pin || "").trim());
+  await logPinAttempt(env, ip, !!member, now);
+  if (!member) {
+    return json({ status: "bad_pin", message: "PIN not recognised." }, 401);
+  }
+  var p = perthParts(now);
+  var checked = await env.FLEXI.prepare("SELECT 1 AS x FROM training_checkins WHERE session_date = ?1 AND member_id = ?2").bind(p.ymd, member.id).first();
+  if (checked) {
+    return json({ status: "already_in", message: "You're already on tonight's list." });
+  }
+  var waiting = await env.FLEXI.prepare("SELECT 1 AS x FROM training_missing_requests WHERE session_date = ?1 AND member_id = ?2 AND status = 'pending'").bind(p.ymd, member.id).first();
+  if (waiting) {
+    return json({ status: "pending", message: "Your request is already with the admin." });
+  }
+  await env.FLEXI.prepare("INSERT INTO training_missing_requests (session_date, member_id, requested_at, status) VALUES (?1, ?2, ?3, 'pending')")
+    .bind(p.ymd, member.id, now.toISOString()).run();
+  return json({ status: "ok", message: "Admin has been notified." });
+}
+
+// Pending requests for the admin list, with names.
+async function missingPending(env) {
+  var res = await env.FLEXI.prepare("SELECT id, session_date, member_id, requested_at FROM training_missing_requests WHERE status = 'pending' ORDER BY requested_at").all();
+  var names = await memberNames(env);
+  return res.results.map(function (r) {
+    return { id: r.id, session_date: r.session_date, member_id: r.member_id, requested_at: r.requested_at, name: names.get(r.member_id) || "Unknown" };
+  });
 }
 
 // ---------- noticeboard ----------
@@ -543,7 +579,8 @@ async function handleAdmin(request, env, url, now) {
       "SELECT s.session_date AS date, COUNT(c.member_id) AS scans FROM training_sessions s LEFT JOIN training_checkins c ON c.session_date = s.session_date GROUP BY s.session_date ORDER BY s.session_date DESC LIMIT 60"
     ).all();
     var board = await boardView(env, now);
-    return json({ settings: settings, attendance: attendance, sessions: sess.results, nextSession: nextSessionDate(now), board: board });
+    var missing = await missingPending(env);
+    return json({ settings: settings, attendance: attendance, sessions: sess.results, nextSession: nextSessionDate(now), board: board, missing: missing });
   }
 
   if (method === "POST" && path === "/api/admin/board/remove") {
@@ -613,6 +650,24 @@ async function handleAdmin(request, env, url, now) {
     return json({ ok: true, streaks_on: sw.on });
   }
 
+  if (method === "POST" && (path === "/api/admin/missing/approve" || path === "/api/admin/missing/deny")) {
+    var mb = await request.json().catch(function () { return {}; });
+    if (!Number.isInteger(mb.id)) return json({ error: "Bad request" }, 400);
+    var req = await env.FLEXI.prepare("SELECT id, session_date, member_id, requested_at, status FROM training_missing_requests WHERE id = ?1").bind(mb.id).first();
+    if (!req || req.status !== "pending") return json({ error: "Request not pending" }, 404);
+    if (path.endsWith("/approve")) {
+      var w = sessionWindow(req.session_date);
+      await env.FLEXI.prepare("INSERT OR IGNORE INTO training_sessions (session_date, window_start, window_end, created_at) VALUES (?1, ?2, ?3, ?4)")
+        .bind(req.session_date, w.start, w.end, now.toISOString()).run();
+      await env.FLEXI.prepare("INSERT OR IGNORE INTO training_checkins (session_date, member_id, scanned_at) VALUES (?1, ?2, ?3)")
+        .bind(req.session_date, req.member_id, now.toISOString()).run();
+      await env.FLEXI.prepare("UPDATE training_missing_requests SET status = 'approved' WHERE id = ?1").bind(mb.id).run();
+      return json({ ok: true, status: "approved" });
+    }
+    await env.FLEXI.prepare("UPDATE training_missing_requests SET status = 'denied' WHERE id = ?1").bind(mb.id).run();
+    return json({ ok: true, status: "denied" });
+  }
+
   if (method === "POST" && path === "/api/admin/run-count") {
     var result = await runCount(env, now);
     return json({ ok: true, added: result.added });
@@ -678,6 +733,7 @@ export default {
       if (method === "POST" && path === "/api/scan") return handleScan(request, env, now);
       if (method === "POST" && path === "/api/absence") return handleAbsence(request, env, now);
       if (method === "POST" && path === "/api/pin-request") return handlePinRequest(request, env, now);
+      if (method === "POST" && path === "/api/missing-checkin") return handleMissingCheckin(request, env, now);
       if (path.indexOf("/api/admin/") === 0) return handleAdmin(request, env, url, now);
       return json({ error: "Not found" }, 404);
     } catch (err) {
