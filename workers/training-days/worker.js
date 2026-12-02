@@ -228,6 +228,8 @@ async function handleScan(request, env, now) {
     .bind(p.ymd, w.start, w.end, now.toISOString()).run();
   var res = await env.FLEXI.prepare("INSERT OR IGNORE INTO training_checkins (session_date, member_id, scanned_at) VALUES (?1, ?2, ?3)")
     .bind(p.ymd, member.id, now.toISOString()).run();
+  // Turning up cancels any absence posted for this session.
+  await env.FLEXI.prepare("DELETE FROM training_absences WHERE session_date = ?1 AND member_id = ?2").bind(p.ymd, member.id).run();
   var name = (member.first_name + " " + member.last_name).trim();
   var duplicate = res.meta.changes === 0;
   return json({
@@ -671,6 +673,8 @@ async function handleAdmin(request, env, url, now) {
         .bind(req.session_date, w.start, w.end, now.toISOString()).run();
       await env.FLEXI.prepare("INSERT OR IGNORE INTO training_checkins (session_date, member_id, scanned_at) VALUES (?1, ?2, ?3)")
         .bind(req.session_date, req.member_id, now.toISOString()).run();
+      await env.FLEXI.prepare("DELETE FROM training_absences WHERE session_date = ?1 AND member_id = ?2")
+        .bind(req.session_date, req.member_id).run();
       await env.FLEXI.prepare("UPDATE training_missing_requests SET status = 'approved' WHERE id = ?1").bind(mb.id).run();
       return json({ ok: true, status: "approved" });
     }
