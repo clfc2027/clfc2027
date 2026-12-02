@@ -4,6 +4,23 @@
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
+  // "What is this" button: opens the Players Hub light read. Always shown.
+  const whatSlot = document.getElementById('a2hs-slot');
+  const whatBtn = document.createElement('button');
+  whatBtn.type = 'button';
+  whatBtn.className = 'a2hs-btn a2hs-what';
+  whatBtn.textContent = 'WHAT IS THIS';
+  whatBtn.addEventListener('click', () => {
+    window.open('https://claude.ai/artifact/QMwWfkifWdSTXNthNTKy31', '_blank', 'noopener');
+  });
+  // Sits just below the install slot, outside it, so it stays when the install button is removed.
+  if (whatSlot) {
+    const whatWrap = document.createElement('div');
+    whatWrap.className = 'a2hs-what-wrap';
+    whatWrap.appendChild(whatBtn);
+    whatSlot.insertAdjacentElement('afterend', whatWrap);
+  }
+
   const standalone =
     window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return; // already installed — no button
