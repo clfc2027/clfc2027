@@ -389,9 +389,13 @@ export var WALL_PAGE = `<!doctype html>
   <a href="https://cockburnlakes.com/">Return to hub</a>
 </nav></details>
 <main>
-  <div class="poster" id="poster"></div>
-  <style>@keyframes nextPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
-  <p style="text-align:center;margin:12px 0 0"><span id="wallNext" style="display:inline-block;padding:8px 16px;background:#ffd700;color:#0b2a6b;border-radius:10px;font-weight:800;font-size:1.05rem;animation:nextPulse 1.8s ease-in-out infinite"></span></p>
+  <div class="poster" id="poster">
+    <div id="cells"></div>
+    <style>@keyframes nextPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
+    <div style="position:absolute;left:0;right:0;top:92%;transform:translateY(-50%);text-align:center;pointer-events:none">
+      <span id="wallNext" style="display:inline-block;padding:2% 4%;background:#ffd700;color:#0b2a6b;border-radius:10px;font-weight:800;font-size:3.6cqw;white-space:nowrap;animation:nextPulse 1.8s ease-in-out infinite"></span>
+    </div>
+  </div>
   <p style="text-align:center;margin:12px 0"><a href="__BASE__/absence" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Absence</a></p>
   <p style="text-align:center;margin:12px 0"><a href="https://cockburnlakes.com/" style="display:inline-block;padding:10px 16px;background:#fff;color:#0b2a6b;border:2px solid #0b2a6b;border-radius:10px;font-weight:700;text-decoration:none">Return to hub</a></p>
   <div class="card" style="text-align:center">
@@ -437,7 +441,7 @@ function placeRow(i, m) {
 }
 function renderPoster(members) {
   var top40 = members.slice(0, 40);
-  document.getElementById('poster').innerHTML = top40.map(function (m, i) { return placeRow(i, m); }).join('');
+  document.getElementById('cells').innerHTML = top40.map(function (m, i) { return placeRow(i, m); }).join('');
 }
 function renderWheel(wheel) {
   var box = document.getElementById('wheel');
@@ -480,7 +484,7 @@ async function load() {
     renderWheel(d.wheel);
     document.getElementById('wallNext').textContent = d.nextSessionLabel ? 'Next session: ' + d.nextSessionLabel : '';
   } catch (err) {
-    document.getElementById('poster').innerHTML = '';
+    document.getElementById('cells').innerHTML = '';
   }
 }
 load();
