@@ -260,10 +260,10 @@ if (intro && introVideo) {
   }
 
   function updateCount() {
-    count.textContent = members.length + (members.length === 1 ? ' name' : ' names') + ' left on the wheel';
+    count.textContent = members.length + (members.length === 1 ? ' name' : ' names') + ' of people who trained this week left on the wheel';
     setSpinEnabled(members.length > 1);
     if (!members.length) result.textContent = 'Everyone has had their spin.';
-    if (members.length === 1) result.textContent = 'The last name stays on the wheel until it is reset.';
+    if (members.length === 1) result.textContent = 'The last name on the wheel is rewarded. The wheel is frozen until it is reset.';
   }
 
   async function load() {

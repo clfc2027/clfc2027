@@ -476,8 +476,11 @@ async function ensureSpinTable(flexi) {
 
 async function spinRemaining(env) {
   await ensureSpinTable(env.FLEXI);
-  // The wheel holds everyone on the training attendance list (anyone who has checked in) who has not been spun out yet.
-  const { results: attended } = await env.FLEXI.prepare(`SELECT DISTINCT member_id FROM training_checkins`).all();
+  // The wheel holds everyone who checked in at training this week (Monday to Sunday, Perth time) and has not been spun out yet.
+  const perthNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const daysSinceMonday = (perthNow.getUTCDay() + 6) % 7;
+  const weekStart = new Date(perthNow.getTime() - daysSinceMonday * 86400000).toISOString().slice(0, 10);
+  const { results: attended } = await env.FLEXI.prepare(`SELECT DISTINCT member_id FROM training_checkins WHERE session_date >= ?1`).bind(weekStart).all();
   const onList = new Set(attended.map((r) => r.member_id));
   const { results: members } = await env.DB.prepare(
     `SELECT id, first_name, last_name FROM member_directory ORDER BY last_name, first_name, id`
@@ -500,7 +503,7 @@ function spinRandomIndex(n) {
 async function spinWheel(env) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const remaining = await spinRemaining(env);
-    if (remaining.length === 1) throw httpError("The last name stays on the wheel until it is reset.", 409);
+    if (remaining.length === 1) throw httpError("The last name on the wheel is rewarded. The wheel is frozen until it is reset.", 409);
     if (!remaining.length) throw httpError("Everyone has had their spin.", 409);
     const pick = remaining[spinRandomIndex(remaining.length)];
     const res = await env.FLEXI.prepare(
