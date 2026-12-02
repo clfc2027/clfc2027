@@ -392,6 +392,14 @@ export var WALL_PAGE = `<!doctype html>
   <div class="poster" id="poster"></div>
   <p style="text-align:center;margin:12px 0"><a href="__BASE__/absence" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Absence</a></p>
   <p style="text-align:center;margin:12px 0"><a href="https://cockburnlakes.com/" style="display:inline-block;padding:10px 16px;background:#fff;color:#0b2a6b;border:2px solid #0b2a6b;border-radius:10px;font-weight:700;text-decoration:none">Return to hub</a></p>
+  <div class="card" style="text-align:center">
+    <p style="margin:0 0 8px;font-weight:700">Trained but your name's not here?</p>
+    <form id="missingForm" autocomplete="off" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <input id="missingPin" type="password" inputmode="numeric" placeholder="Your PIN" aria-label="Your PIN" style="width:140px;padding:8px;font-size:16px;border:2px solid #0b2a6b;border-radius:8px">
+      <button type="submit" style="padding:8px 16px;background:#0b2a6b;color:#fff;border:0;border-radius:8px;font-weight:700;font-size:16px">I trained</button>
+    </form>
+    <p id="missingMsg" class="muted" style="margin:8px 0 0;min-height:1.3em" aria-live="polite"></p>
+  </div>
   <div class="card key">
     <ul>
       <li class="m t-red"><span class="n">5 Sessions Straight</span></li>
@@ -449,6 +457,19 @@ function renderWheel(wheel) {
   html += '</div>';
   box.innerHTML = html;
 }
+document.getElementById('missingForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var pinBox = document.getElementById('missingPin');
+  var msg = document.getElementById('missingMsg');
+  try {
+    var r = await fetch('__BASE__/api/missing-checkin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pinBox.value }) });
+    var d = await r.json();
+    msg.textContent = d.message || 'Something went wrong. Try again.';
+    if (d.status === 'ok') pinBox.value = '';
+  } catch (err) {
+    msg.textContent = 'Something went wrong. Try again.';
+  }
+});
 async function load() {
   try {
     var r = await fetch('__BASE__/api/attendance');
@@ -531,6 +552,15 @@ export var ADMIN_PAGE = `<!doctype html>
       <div class="row" style="margin-top:8px"><button id="clearBoard" class="alt">Clear board for next session</button></div>
     </div>
 
+    <h2>Missing names</h2>
+    <p class="muted">Members who trained but aren't on the list. Approve adds them to that session's list. Deny closes the request.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>Session</th><th>Asked (Perth)</th><th></th></tr></thead>
+        <tbody id="missing"></tbody>
+      </table>
+    </div>
+
     <h2>Sessions</h2>
     <p class="muted">Tap a session to see check-ins and remove a wrong one.</p>
     <table>
@@ -593,6 +623,7 @@ async function load() {
 
   renderWheelAdmin(d.attendance.wheel);
   renderBoardAdmin(d.board);
+  renderMissingAdmin(d.missing);
 
   $('members').innerHTML = d.attendance.members.map(function (m) {
     return '<tr><td>' + esc(m.name) + '</td><td class="r">' + m.sessions + '</td><td class="r">' + m.streak + '</td><td>' + esc(tierLabel(m.tier)) + '</td></tr>';
@@ -653,6 +684,17 @@ $('runCount').addEventListener('click', async function () {
   } catch (err) { say(err.message, 'bad'); }
 });
 
+function renderMissingAdmin(list) {
+  var html = '';
+  (list || []).forEach(function (m) {
+    var asked = new Date(m.requested_at).toLocaleString('en-AU', { timeZone: 'Australia/Perth' });
+    html += '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.session_date) + '</td><td>' + esc(asked) + '</td>' +
+      '<td><button class="alt" data-missing-approve="1" data-id="' + m.id + '">Approve</button> ' +
+      '<button class="alt" data-missing-deny="1" data-id="' + m.id + '">Deny</button></td></tr>';
+  });
+  $('missing').innerHTML = html || '<tr><td colspan="4" class="muted">No requests waiting.</td></tr>';
+}
+
 function renderBoardAdmin(b) {
   $('boardSession').textContent = b.sessionLabel ? 'Next session: ' + b.sessionLabel : 'No upcoming session.';
   var html = '';
@@ -679,6 +721,18 @@ document.addEventListener('click', async function (e) {
       if (!confirm('Spin wheel ' + t.getAttribute('data-spin') + ' now?')) return;
       var s = await api('/api/admin/spin', 'POST', { round: Number(t.getAttribute('data-spin')) });
       say('Winner: ' + s.result.winner, 'ok');
+      await load();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-missing-approve')) {
+      await api('/api/admin/missing/approve', 'POST', { id: Number(t.getAttribute('data-id')) });
+      say('Added to the list.', 'ok');
+      await load();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-missing-deny')) {
+      await api('/api/admin/missing/deny', 'POST', { id: Number(t.getAttribute('data-id')) });
+      say('Request denied.', 'ok');
       await load();
       return;
     }
