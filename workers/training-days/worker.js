@@ -729,7 +729,11 @@ export default {
       if (method === "GET" && path === "/attendance") return pageFor(WALL_PAGE, base);
       if (method === "GET" && path === "/absence") return pageFor(NOTICEBOARD_PAGE, base);
       if (method === "GET" && path === "/admin") return pageFor(ADMIN_PAGE, base);
-      if (method === "GET" && path === "/api/attendance") return json(publicView(await computeAttendance(env, now)));
+      if (method === "GET" && path === "/api/attendance") {
+        var attSettings = await getSettings(env);
+        var nextLabel = validYmd(attSettings.next_session_date || "") ? prettyDate(attSettings.next_session_date) : "";
+        return json(Object.assign(publicView(await computeAttendance(env, now)), { nextSessionLabel: nextLabel }));
+      }
       if (method === "POST" && path === "/api/scan") return handleScan(request, env, now);
       if (method === "POST" && path === "/api/absence") return handleAbsence(request, env, now);
       if (method === "POST" && path === "/api/pin-request") return handlePinRequest(request, env, now);
