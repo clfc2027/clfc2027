@@ -390,7 +390,8 @@ export var WALL_PAGE = `<!doctype html>
 </nav></details>
 <main>
   <div class="poster" id="poster"></div>
-  <p id="wallNext" style="text-align:center;font-weight:700;color:#0b2a6b;margin:12px 0 0;min-height:1.3em"></p>
+  <style>@keyframes nextPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
+  <p style="text-align:center;margin:12px 0 0"><span id="wallNext" style="display:inline-block;padding:8px 16px;background:#ffd700;color:#0b2a6b;border-radius:10px;font-weight:800;font-size:1.05rem;animation:nextPulse 1.8s ease-in-out infinite"></span></p>
   <p style="text-align:center;margin:12px 0"><a href="__BASE__/absence" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Absence</a></p>
   <p style="text-align:center;margin:12px 0"><a href="https://cockburnlakes.com/" style="display:inline-block;padding:10px 16px;background:#fff;color:#0b2a6b;border:2px solid #0b2a6b;border-radius:10px;font-weight:700;text-decoration:none">Return to hub</a></p>
   <div class="card" style="text-align:center">
