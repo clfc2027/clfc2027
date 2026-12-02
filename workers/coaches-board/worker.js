@@ -476,13 +476,16 @@ async function ensureSpinTable(flexi) {
 
 async function spinRemaining(env) {
   await ensureSpinTable(env.FLEXI);
+  // The wheel holds everyone on the training attendance list (anyone who has checked in) who has not been spun out yet.
+  const { results: attended } = await env.FLEXI.prepare(`SELECT DISTINCT member_id FROM training_checkins`).all();
+  const onList = new Set(attended.map((r) => r.member_id));
   const { results: members } = await env.DB.prepare(
     `SELECT id, first_name, last_name FROM member_directory ORDER BY last_name, first_name, id`
   ).all();
   const { results: out } = await env.FLEXI.prepare(`SELECT member_id FROM spin_eliminated`).all();
   const gone = new Set(out.map((r) => r.member_id));
   return members
-    .filter((m) => !gone.has(m.id))
+    .filter((m) => onList.has(m.id) && !gone.has(m.id))
     .map((m) => ({ id: m.id, name: ((m.first_name || "") + " " + (m.last_name || "")).trim() }));
 }
 
