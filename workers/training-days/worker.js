@@ -387,9 +387,16 @@ async function wheelView(env, names) {
   return out;
 }
 
+// Streaks are on unless the admin has switched them off (setting streaks_on = '0').
+async function streaksOn(env) {
+  var settings = await getSettings(env);
+  return settings.streaks_on !== "0";
+}
+
 async function computeAttendance(env, now) {
   await ensureSessions(env, now);
   var nowIso = now.toISOString();
+  var on = await streaksOn(env);
   var sessions = await loadEndedSessions(env, nowIso);
   var checkins = await loadCheckins(env, nowIso);
   var names = await memberNames(env);
@@ -400,7 +407,7 @@ async function computeAttendance(env, now) {
   });
   var members = [];
   attended.forEach(function (set, id) {
-    var streak = currentStreak(sessions, set);
+    var streak = on ? currentStreak(sessions, set) : 0;
     members.push({
       id: id,
       name: names.get(id) || "Unknown",
@@ -447,6 +454,8 @@ async function openRound(env, now) {
 // and adds a wheel entry for each 6-session milestone not already on the wheel.
 // Check-ins scanned at or after `now` are left for the next run (late Thursday scans).
 async function runCount(env, now) {
+  // While streaks are off, the Thursday count adds no wheel entries.
+  if (!(await streaksOn(env))) return { added: 0, off: true };
   await ensureSessions(env, now);
   var cutoff = now.toISOString();
   var sessions = await loadEndedSessions(env, cutoff);
@@ -595,6 +604,13 @@ async function handleAdmin(request, env, url, now) {
       }
     }
     return json({ ok: true, settings: await getSettings(env) });
+  }
+
+  if (method === "POST" && path === "/api/admin/streaks") {
+    var sw = await request.json().catch(function () { return {}; });
+    if (typeof sw.on !== "boolean") return json({ error: "Bad request" }, 400);
+    await setSetting(env, "streaks_on", sw.on ? "1" : "0");
+    return json({ ok: true, streaks_on: sw.on });
   }
 
   if (method === "POST" && path === "/api/admin/run-count") {

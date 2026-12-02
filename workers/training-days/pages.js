@@ -509,6 +509,9 @@ export var ADMIN_PAGE = `<!doctype html>
       <div class="row">
         <button id="runCount" class="alt">Run Thursday count now</button>
       </div>
+      <div class="row">
+        <button id="toggleStreaks" class="alt">Streaks</button>
+      </div>
     </div>
 
     <h2>Wheel</h2>
@@ -589,6 +592,7 @@ async function load() {
   $('week_one').value = d.settings.week_one || '';
   $('next_session_date').value = d.settings.next_session_date || '';
   $('lastRun').textContent = d.settings.last_count_run ? new Date(d.settings.last_count_run).toLocaleString('en-AU', { timeZone: 'Australia/Perth' }) : 'never';
+  $('toggleStreaks').textContent = d.settings.streaks_on === '0' ? 'Streaks are OFF. Turn on' : 'Streaks are ON. Turn off';
 
   renderWheelAdmin(d.attendance.wheel);
   renderBoardAdmin(d.board);
@@ -631,6 +635,15 @@ $('saveDates').addEventListener('click', async function () {
   try {
     await api('/api/admin/settings', 'POST', { season_start: $('season_start').value, week_one: $('week_one').value, next_session_date: $('next_session_date').value });
     say('Dates saved.', 'ok');
+    await load();
+  } catch (err) { say(err.message, 'bad'); }
+});
+
+$('toggleStreaks').addEventListener('click', async function () {
+  try {
+    var turnOn = $('toggleStreaks').textContent.indexOf('OFF') !== -1;
+    await api('/api/admin/streaks', 'POST', { on: turnOn });
+    say(turnOn ? 'Streaks on.' : 'Streaks off.', 'ok');
     await load();
   } catch (err) { say(err.message, 'bad'); }
 });
