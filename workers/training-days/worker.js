@@ -249,7 +249,7 @@ async function handleAbsence(request, env, now) {
   if (!member) {
     return json({ status: "bad_pin", message: "PIN not recognised." }, 401);
   }
-  var target = nextSessionDate(now);
+  var target = absenceTarget(await getSettings(env), now);
   if (!target) {
     return json({ status: "none", message: "No upcoming session to post an absence for." });
   }
@@ -328,11 +328,21 @@ async function missingPending(env) {
 
 // ---------- noticeboard ----------
 
+// The session that absence posts and the noticeboard follow: the next session date saved in admin.
+// Posts stay open until 10pm on that night. After that there is no session until the admin saves a new date.
+var ABSENCE_CLOSE = 22 * 60;
+function absenceTarget(settings, now) {
+  var d = settings.next_session_date || "";
+  if (!validYmd(d)) return null;
+  if (now >= atPerth(d, ABSENCE_CLOSE)) return null;
+  return d;
+}
+
 // Names posted for the next session, since the last board clear, minus names an admin removed.
 async function boardView(env, now) {
   var settings = await getSettings(env);
   var cleared = settings.board_cleared_at || "1970-01-01T00:00:00.000Z";
-  var target = nextSessionDate(now);
+  var target = absenceTarget(settings, now);
   var nextSessionLabel = validYmd(settings.next_session_date || "") ? prettyDate(settings.next_session_date) : "";
   if (!target) return { session: null, sessionLabel: "", nextSessionLabel: nextSessionLabel, entries: [] };
   var res = await env.FLEXI.prepare(
