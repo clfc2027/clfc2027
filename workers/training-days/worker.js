@@ -297,7 +297,8 @@ async function boardView(env, now) {
   var settings = await getSettings(env);
   var cleared = settings.board_cleared_at || "1970-01-01T00:00:00.000Z";
   var target = nextSessionDate(now);
-  if (!target) return { session: null, sessionLabel: "", entries: [] };
+  var nextSessionLabel = validYmd(settings.next_session_date || "") ? prettyDate(settings.next_session_date) : "";
+  if (!target) return { session: null, sessionLabel: "", nextSessionLabel: nextSessionLabel, entries: [] };
   var res = await env.FLEXI.prepare(
     "SELECT a.member_id AS member_id, a.posted_at AS posted_at FROM training_absences a " +
     "WHERE a.session_date = ?1 AND a.posted_at > ?2 " +
@@ -308,6 +309,7 @@ async function boardView(env, now) {
   return {
     session: target,
     sessionLabel: prettyDate(target),
+    nextSessionLabel: nextSessionLabel,
     entries: res.results.map(function (r) {
       return { member_id: r.member_id, name: names.get(r.member_id) || "Unknown", posted_at: r.posted_at };
     })
@@ -316,6 +318,7 @@ async function boardView(env, now) {
 function publicBoard(board) {
   return {
     sessionLabel: board.sessionLabel,
+    nextSessionLabel: board.nextSessionLabel || "",
     entries: board.entries.map(function (e) { return { name: e.name }; })
   };
 }
@@ -574,6 +577,14 @@ async function handleAdmin(request, env, url, now) {
     if (b.season_start !== undefined) {
       if (!validYmd(b.season_start)) return json({ error: "Season start must be a date" }, 400);
       await setSetting(env, "season_start", b.season_start);
+    }
+    if (b.next_session_date !== undefined) {
+      if (b.next_session_date === "") {
+        await setSetting(env, "next_session_date", "");
+      } else {
+        if (!validYmd(b.next_session_date)) return json({ error: "Next session must be a date" }, 400);
+        await setSetting(env, "next_session_date", b.next_session_date);
+      }
     }
     if (b.week_one !== undefined) {
       if (b.week_one === "") {

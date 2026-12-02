@@ -290,6 +290,7 @@ export var NOTICEBOARD_PAGE = `<!doctype html>
   <div id="rows"></div>
 </div>
 <p id="msg" class="msg" aria-live="polite"></p>
+<div id="nextSession" style="text-align:center;font-weight:700;color:#0b2a6b;margin:14px 0 0;font-size:1.1rem"></div>
 <div style="text-align:center;margin-top:16px">
 <style>@keyframes attPulse{0%,100%{box-shadow:0 0 6px 1px rgba(255,215,0,.55)}50%{box-shadow:0 0 22px 8px rgba(255,215,0,.95)}}</style>
 <a class="att-link" href="__BASE__/attendance" style="display:inline-block;width:130px;padding:6px;background:#fff;border:3px solid #ffd700;border-radius:14px;line-height:0;animation:attPulse 1.8s ease-in-out infinite"><img src="__BASE__/attendance-icon.png" alt="Who's training" style="display:block;width:100%;height:auto;border-radius:8px"></a>
@@ -306,7 +307,8 @@ function esc(s) {
 }
 function say(msg, cls) { var n = $('msg'); n.textContent = msg || ''; n.className = 'msg ' + (cls || ''); }
 function renderBoard(d) {
-  $('sessionLabel').textContent = d.sessionLabel || '';
+  $('sessionLabel').textContent = '';
+  $('nextSession').textContent = d.nextSessionLabel ? 'Next session: ' + d.nextSessionLabel : '';
   var rows = d.entries || [];
   var html = '';
   if (!rows.length) {
@@ -463,6 +465,10 @@ export var ADMIN_PAGE = `<!doctype html>
         <input id="week_one" type="date">
         <span class="muted">Rewards start in the week containing this date.</span>
       </div>
+      <div class="row" style="margin-bottom:8px">
+        <label class="muted" style="width:120px">Next session</label>
+        <input id="next_session_date" type="date">
+      </div>
       <div class="row">
         <button id="saveDates">Save dates</button>
       </div>
@@ -489,7 +495,7 @@ export var ADMIN_PAGE = `<!doctype html>
         <thead><tr><th>Name</th><th></th></tr></thead>
         <tbody id="board"></tbody>
       </table>
-      <div class="row" style="margin-top:8px"><button id="clearBoard" class="alt">Clear board now</button></div>
+      <div class="row" style="margin-top:8px"><button id="clearBoard" class="alt">Clear board for next session</button></div>
     </div>
 
     <h2>Sessions</h2>
@@ -548,6 +554,7 @@ async function load() {
   $('app').hidden = false;
   $('season_start').value = d.settings.season_start || '';
   $('week_one').value = d.settings.week_one || '';
+  $('next_session_date').value = d.settings.next_session_date || '';
   $('lastRun').textContent = d.settings.last_count_run ? new Date(d.settings.last_count_run).toLocaleString('en-AU', { timeZone: 'Australia/Perth' }) : 'never';
 
   renderWheelAdmin(d.attendance.wheel);
@@ -589,7 +596,7 @@ $('loginForm').addEventListener('submit', async function (e) {
 
 $('saveDates').addEventListener('click', async function () {
   try {
-    await api('/api/admin/settings', 'POST', { season_start: $('season_start').value, week_one: $('week_one').value });
+    await api('/api/admin/settings', 'POST', { season_start: $('season_start').value, week_one: $('week_one').value, next_session_date: $('next_session_date').value });
     say('Dates saved.', 'ok');
     await load();
   } catch (err) { say(err.message, 'bad'); }
