@@ -244,6 +244,7 @@ document.getElementById('f').addEventListener('submit', async function (e) {
     }
     out.className = 'note big ' + ((d.status === 'ok' || d.status === 'duplicate') ? 'ok' : 'warn');
     if (d.status === 'ok' || d.status === 'duplicate') document.getElementById('pin').value = '';
+    if (d.status === 'ok' || d.status === 'duplicate') setTimeout(function () { window.location.href = BASE + '/attendance'; }, 1500);
   } catch (err) {
     out.textContent = 'Something went wrong. Try again.';
     out.className = 'note big bad';
