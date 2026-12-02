@@ -390,6 +390,7 @@ export var WALL_PAGE = `<!doctype html>
 </nav></details>
 <main>
   <div class="poster" id="poster"></div>
+  <p id="wallNext" style="text-align:center;font-weight:700;color:#0b2a6b;margin:12px 0 0;min-height:1.3em"></p>
   <p style="text-align:center;margin:12px 0"><a href="__BASE__/absence" style="display:inline-block;padding:10px 16px;background:#0b2a6b;color:#fff;border-radius:10px;font-weight:700;text-decoration:none">Absence</a></p>
   <p style="text-align:center;margin:12px 0"><a href="https://cockburnlakes.com/" style="display:inline-block;padding:10px 16px;background:#fff;color:#0b2a6b;border:2px solid #0b2a6b;border-radius:10px;font-weight:700;text-decoration:none">Return to hub</a></p>
   <div class="card" style="text-align:center">
@@ -476,6 +477,7 @@ async function load() {
     var d = await r.json();
     renderPoster(d.members);
     renderWheel(d.wheel);
+    document.getElementById('wallNext').textContent = d.nextSessionLabel ? 'Next session: ' + d.nextSessionLabel : '';
   } catch (err) {
     document.getElementById('poster').innerHTML = '';
   }
