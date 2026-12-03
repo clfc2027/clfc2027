@@ -497,6 +497,7 @@ export var ADMIN_PAGE = `<!doctype html>
 <title>Training admin</title>
 <style>${BASE_CSS}${TIER_CSS}${WHEEL_CSS}
   td.r { text-align: right; font-variant-numeric: tabular-nums; }
+  #membersBox > summary { cursor: pointer; list-style-position: inside; margin-bottom: 6px; }
   .qr-preview { display: none; text-align: center; margin-top: 12px; }
   .qr-preview.on { display: block; }
   .qr-preview svg { width: 260px; height: 260px; }
@@ -566,11 +567,13 @@ export var ADMIN_PAGE = `<!doctype html>
     <h2>Wheel</h2>
     <div class="card" id="wheelAdmin"></div>
 
-    <h2>Members</h2>
-    <table>
-      <thead><tr><th>Name</th><th class="r">Sessions</th><th class="r">Run</th><th>Colour</th></tr></thead>
-      <tbody id="members"></tbody>
-    </table>
+    <details id="membersBox">
+      <summary><h2 style="display:inline-block;margin:0">Members</h2> <span class="muted" id="memberCount"></span></summary>
+      <table style="margin-top:10px">
+        <thead><tr><th>Name</th><th class="r">Sessions</th><th class="r">Run</th><th>Colour</th></tr></thead>
+        <tbody id="members"></tbody>
+      </table>
+    </details>
 
     <h2>Noticeboard</h2>
     <p class="muted">Names posted for the next session. Remove hides a name from the board only. Their absence still counts for credit. Clear board hides everything posted so far.</p>
@@ -656,6 +659,7 @@ async function load() {
   renderBoardAdmin(d.board);
   renderMissingAdmin(d.missing);
 
+  $('memberCount').textContent = '(' + d.attendance.members.length + ')';
   $('members').innerHTML = d.attendance.members.map(function (m) {
     return '<tr><td>' + esc(m.name) + '</td><td class="r">' + m.sessions + '</td><td class="r">' + m.streak + '</td><td>' + esc(tierLabel(m.tier)) + '</td></tr>';
   }).join('') || '<tr><td colspan="4" class="muted">No check-ins yet.</td></tr>';
