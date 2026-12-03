@@ -226,10 +226,21 @@ async function login(request, env) {
   });
 }
 
-export function trainingQrOpen(request, url, env) {
+// The check-in page opens to a QR code only while that code is live for today's session date (Perth time).
+// Codes live in training_qr_codes, made and voided in the training admin page.
+export async function trainingQrOpen(request, url, env, now = new Date()) {
   const path = url.pathname;
   if (request.method === "GET" && (path === "/training" || path === "/training/")) {
-    return !!env.QR_TOKEN && constantTimeEqual(url.searchParams.get("t") || "", env.QR_TOKEN);
+    const t = url.searchParams.get("t") || "";
+    if (!/^[a-f0-9]{32}$/.test(t)) return false;
+    const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    try {
+      const row = await env.FLEXI.prepare("SELECT 1 AS x FROM training_qr_codes WHERE token = ?1 AND session_date = ?2 AND voided_at IS NULL")
+        .bind(t, today).first();
+      return !!row;
+    } catch (err) {
+      return false; // table not created yet, so no code can be live
+    }
   }
   if (request.method === "GET" && path === "/training/rego.jpg") return true;
   if (request.method === "POST" && (path === "/training/api/scan" || path === "/training/api/pin-request")) return true;
@@ -278,7 +289,7 @@ export default {
 
     // Training check-in QR goes to cockburnlakes.com/training?t=<token>. Only the check-in page, its image and its
     // two calls are let through without a session. The training Worker checks the token on the calls itself.
-    if (trainingQrOpen(request, url, env)) return env.TRAINING.fetch(request);
+    if (await trainingQrOpen(request, url, env)) return env.TRAINING.fetch(request);
 
     const token = readCookie(request, COOKIE);
     const signedIn = await sessionValid(env.SESSION_SECRET, token);

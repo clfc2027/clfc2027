@@ -1,11 +1,12 @@
-import { passcodeState, constantTimeEqual } from "../../shared/auth.js";
+import { passcodeState } from "../../shared/auth.js";
 import { SCAN_PAGE, WALL_PAGE, ADMIN_PAGE, NOTICEBOARD_PAGE } from "./pages.js";
 
-// Training check-in Worker (Tuesday and Thursday sessions, Perth time).
+// Training check-in Worker (Wednesday sessions, Perth time, all day).
 // Bindings: DB -> playhq-warriors (member_directory, PIN check only)
 //           FLEXI -> clfc2026-flexi (all training_* tables)
 // Secrets: ADMIN_PASSCODE (shared admin passcode, fails closed if missing).
-//          QR_TOKEN (the token printed in the training QR, ?t=...). Scan page and check-in fail closed without it.
+// QR codes: one per session date, stored in training_qr_codes and made in the admin page (QR codes section).
+//           A code only works on its own date (Perth time) and until it is voided. The club gate reads the same table.
 // Attendance credit is computed in shared/training-credit.js, so the duty randomiser reads the same rule.
 // Bindings: TRAINING_DAY -> R2 bucket training-day (noticeboard header image, served at /noticeboard.png).
 // Noticeboard (/): players post an absence with their PIN. Writes training_absences, the same rows attendance credit reads.
@@ -15,7 +16,7 @@ import { SCAN_PAGE, WALL_PAGE, ADMIN_PAGE, NOTICEBOARD_PAGE } from "./pages.js";
 // Cron: "45 9 * * 4" UTC = Thursday 5:45pm Perth. Runs the count.
 
 var TZ_OFFSET_MS = 8 * 3600 * 1000; // Perth, UTC+8, no daylight saving
-var TRAINING_DOWS = [2, 4]; // Tuesday, Thursday (Date.getUTCDay values)
+var TRAINING_DOWS = [3]; // Wednesday (Date.getUTCDay values). Tuesday and Thursday training is off for cricket season.
 var WINDOW_OPEN = 17 * 60 + 15; // 5:15pm, QR goes live
 var WINDOW_CLOSE = 19 * 60; // 7:00pm, QR closes
 var COUNT_TIME = 17 * 60 + 45; // 5:45pm Thursday count, late scans roll to next week
@@ -45,7 +46,8 @@ var SCHEMA = [
   "CREATE TABLE IF NOT EXISTS training_pin_attempts (ip TEXT NOT NULL, attempted_at TEXT NOT NULL, ok INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS training_board_hidden (session_date TEXT NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY (session_date, member_id))",
   "CREATE TABLE IF NOT EXISTS training_pin_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, requested_at TEXT NOT NULL, answer TEXT NOT NULL, name TEXT)",
-  "CREATE TABLE IF NOT EXISTS training_missing_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT NOT NULL, member_id INTEGER NOT NULL, requested_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending')"
+  "CREATE TABLE IF NOT EXISTS training_missing_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT NOT NULL, member_id INTEGER NOT NULL, requested_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending')",
+  "CREATE TABLE IF NOT EXISTS training_qr_codes (session_date TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, voided_at TEXT)"
 ];
 
 var schemaReady = false;
@@ -195,10 +197,19 @@ async function logPinAttempt(env, ip, ok, now) {
     .bind(new Date(now.getTime() - PIN_LOCK_MS).toISOString()).run();
 }
 
-// The scan page and check-in only work for someone who scanned the QR (carries the QR token).
-function qrTokenOk(token, env) {
-  if (!env.QR_TOKEN) return false;
-  return constantTimeEqual(String(token || ""), env.QR_TOKEN);
+// The scan page and check-in only work for someone who scanned that day's QR code.
+// A code is live only on its own session date (Perth time) and only while it is not voided.
+async function qrCodeActive(token, env, now) {
+  var t = String(token || "");
+  if (!/^[a-f0-9]{32}$/.test(t)) return false;
+  var row = await env.FLEXI.prepare("SELECT 1 AS x FROM training_qr_codes WHERE token = ?1 AND session_date = ?2 AND voided_at IS NULL")
+    .bind(t, perthParts(now).ymd).first();
+  return !!row;
+}
+function newQrToken() {
+  var bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
 }
 
 async function readBody(request) {
@@ -209,7 +220,7 @@ async function readBody(request) {
 
 async function handleScan(request, env, now) {
   var body = await readBody(request);
-  if (!qrTokenOk(body.t, env)) {
+  if (!(await qrCodeActive(body.t, env, now))) {
     return json({ status: "no_qr", message: "Scan the training QR code to check in." }, 403);
   }
   var ip = clientIp(request);
@@ -281,7 +292,7 @@ function cleanName(raw) {
 
 async function handlePinRequest(request, env, now) {
   var body = await readBody(request);
-  if (!qrTokenOk(body.t, env)) {
+  if (!(await qrCodeActive(body.t, env, now))) {
     return json({ status: "no_qr", message: "Scan the training QR code to check in." }, 403);
   }
   var answer = body.answer === "yes" ? "yes" : body.answer === "no" ? "no" : null;
@@ -376,7 +387,10 @@ function publicBoard(board) {
 async function loadEndedSessions(env, before) {
   var res = await env.FLEXI.prepare("SELECT session_date FROM training_sessions WHERE window_end < ?1 ORDER BY session_date")
     .bind(before).all();
-  return res.results.map(function (r) { return r.session_date; });
+  // Only training days count. Older Tuesday and Thursday rows were created before training moved to Wednesday.
+  return res.results.map(function (r) { return r.session_date; }).filter(function (ymd) {
+    return TRAINING_DOWS.indexOf(dowOf(ymd)) !== -1;
+  });
 }
 async function loadCheckins(env, before) {
   var res = await env.FLEXI.prepare("SELECT session_date, member_id, scanned_at FROM training_checkins WHERE scanned_at < ?1")
@@ -682,6 +696,31 @@ async function handleAdmin(request, env, url, now) {
     return json({ ok: true, status: "denied" });
   }
 
+  if (method === "GET" && path === "/api/admin/qr-codes") {
+    var qrRows = await env.FLEXI.prepare("SELECT session_date, token, created_at, voided_at FROM training_qr_codes ORDER BY session_date DESC LIMIT 100").all();
+    return json({ codes: qrRows.results });
+  }
+
+  // Creates the code for a date, or makes a voided date live again with a new token (so the old printed code stays dead).
+  if (method === "POST" && path === "/api/admin/qr-codes") {
+    var qc = await request.json().catch(function () { return {}; });
+    if (!validYmd(qc.session_date)) return json({ error: "Session date must be a date" }, 400);
+    var existing = await env.FLEXI.prepare("SELECT session_date, token, voided_at FROM training_qr_codes WHERE session_date = ?1").bind(qc.session_date).first();
+    if (existing && !existing.voided_at) return json({ ok: true, code: existing, created: false });
+    var token = newQrToken();
+    await env.FLEXI.prepare("INSERT INTO training_qr_codes (session_date, token, created_at, voided_at) VALUES (?1, ?2, ?3, NULL) ON CONFLICT(session_date) DO UPDATE SET token = excluded.token, created_at = excluded.created_at, voided_at = NULL")
+      .bind(qc.session_date, token, now.toISOString()).run();
+    return json({ ok: true, code: { session_date: qc.session_date, token: token, voided_at: null }, created: true });
+  }
+
+  if (method === "POST" && path === "/api/admin/qr-codes/void") {
+    var qv = await request.json().catch(function () { return {}; });
+    if (!validYmd(qv.session_date)) return json({ error: "Session date must be a date" }, 400);
+    await env.FLEXI.prepare("UPDATE training_qr_codes SET voided_at = ?2 WHERE session_date = ?1 AND voided_at IS NULL")
+      .bind(qv.session_date, now.toISOString()).run();
+    return json({ ok: true });
+  }
+
   if (method === "POST" && path === "/api/admin/run-count") {
     var result = await runCount(env, now);
     return json({ ok: true, added: result.added });
@@ -720,7 +759,8 @@ export default {
       // The QR code (workers.dev/?t=<token>) bypasses the club gate and gets the check-in page.
       // The noticeboard lives behind the gate at cockburnlakes.com/training, so the open address sends other visitors there.
       if (method === "GET" && path === "/") {
-        if (qrTokenOk(url.searchParams.get("t"), env)) return pageFor(SCAN_PAGE.replace("__QR_TOKEN__", env.QR_TOKEN), base);
+        var qrParam = url.searchParams.get("t") || "";
+        if (await qrCodeActive(qrParam, env, now)) return pageFor(SCAN_PAGE.replace("__QR_TOKEN__", qrParam), base);
         if (!base) return new Response(null, { status: 302, headers: { Location: "https://cockburnlakes.com/training", "Cache-Control": "no-store" } });
         return pageFor(WALL_PAGE, base);
       }

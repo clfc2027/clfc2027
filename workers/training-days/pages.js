@@ -497,7 +497,13 @@ export var ADMIN_PAGE = `<!doctype html>
 <title>Training admin</title>
 <style>${BASE_CSS}${TIER_CSS}${WHEEL_CSS}
   td.r { text-align: right; font-variant-numeric: tabular-nums; }
-</style></head>
+  .qr-preview { display: none; text-align: center; margin-top: 12px; }
+  .qr-preview.on { display: block; }
+  .qr-preview svg { width: 260px; height: 260px; }
+  .qr-date { font-weight: 700; font-size: 1.1rem; margin-top: 8px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+</head>
 <body><main>
   <h1>Training admin</h1>
 
@@ -536,6 +542,24 @@ export var ADMIN_PAGE = `<!doctype html>
       </div>
       <div class="row">
         <button id="toggleStreaks" class="alt">Streaks</button>
+      </div>
+    </div>
+
+    <h2>QR codes</h2>
+<p class="muted">One code per session date. It only works on its own date (Perth time). Print it with the date underneath.</p>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <input id="qrDate" type="date" aria-label="Session date">
+        <button id="qrCreate">Create code for this date</button>
+      </div>
+      <table>
+        <thead><tr><th>Session</th><th>Status</th><th></th></tr></thead>
+        <tbody id="qrCodes"></tbody>
+      </table>
+      <div id="qrPreview" class="qr-preview">
+        <div id="qrSvg"></div>
+        <div id="qrLabel" class="qr-date"></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><button id="qrPrint" class="alt">Print</button></div>
       </div>
     </div>
 
@@ -639,7 +663,61 @@ async function load() {
   $('sessions').innerHTML = d.sessions.map(function (s) {
     return '<tr class="click" data-date="' + esc(s.date) + '"><td>' + esc(s.date) + '</td><td class="r">' + s.scans + '</td></tr>';
   }).join('') || '<tr><td colspan="2" class="muted">No sessions yet.</td></tr>';
+
+  await loadQrCodes();
 }
+
+function perthToday() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+function prettyQrDate(ymd) {
+  var p = ymd.split('-').map(Number);
+  return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+function qrUrlFor(token) { return location.origin + '__BASE__/?t=' + token; }
+var qrCodeList = [];
+
+async function loadQrCodes() {
+  var d = await api('/api/admin/qr-codes');
+  qrCodeList = d.codes;
+  var today = perthToday();
+  $('qrCodes').innerHTML = d.codes.map(function (c) {
+    var status = c.voided_at ? 'Voided' : (c.session_date === today ? 'Live today' : (c.session_date < today ? 'Past' : 'Waiting for date'));
+    var action = c.voided_at ? '' :
+      '<button class="alt" data-qr-show="' + esc(c.session_date) + '">Show</button> ' +
+      '<button class="alt" data-qr-void="' + esc(c.session_date) + '">Void</button>';
+    return '<tr><td>' + esc(prettyQrDate(c.session_date)) + '</td><td>' + status + '</td><td>' + action + '</td></tr>';
+  }).join('') || '<tr><td colspan="3" class="muted">No codes yet.</td></tr>';
+}
+
+function showQr(code) {
+  var qr = qrcode(0, 'M');
+  qr.addData(qrUrlFor(code.token));
+  qr.make();
+  $('qrSvg').innerHTML = qr.createSvgTag(6, 2);
+  $('qrLabel').textContent = prettyQrDate(code.session_date);
+  $('qrPreview').setAttribute('data-date', code.session_date);
+  $('qrPreview').classList.add('on');
+}
+
+$('qrCreate').addEventListener('click', async function () {
+  var date = $('qrDate').value;
+  if (!date) { say('Pick a session date first.', 'bad'); return; }
+  try {
+    var d = await api('/api/admin/qr-codes', 'POST', { session_date: date });
+    say(d.created ? 'Code created for ' + prettyQrDate(date) + '.' : 'A live code already exists for that date.', 'ok');
+    showQr(d.code);
+    await loadQrCodes();
+  } catch (err) { say(err.message, 'bad'); }
+});
+
+$('qrPrint').addEventListener('click', function () {
+  var w = window.open('', '_blank');
+  if (!w) { say('Allow pop-ups to print the code.', 'bad'); return; }
+  w.document.write('<!doctype html><html><head><title>Training QR</title><style>body{font-family:sans-serif;text-align:center;padding:40px}svg{width:90mm;height:90mm}.d{font-size:20pt;font-weight:700;margin-top:14px}</style></head><body>' +
+    $('qrSvg').innerHTML + '<div class="d">' + esc($('qrLabel').textContent) + '</div></body></html>');
+  w.document.close();
+  w.focus();
+  w.print();
+});
 
 async function showSession(date) {
   var d = await api('/api/admin/session?date=' + encodeURIComponent(date));
@@ -754,6 +832,20 @@ document.addEventListener('click', async function (e) {
       say('Check-in removed.', 'ok');
       await showSession(t.getAttribute('data-date'));
       await load();
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-qr-show')) {
+      var shown = qrCodeList.filter(function (c) { return c.session_date === t.getAttribute('data-qr-show'); })[0];
+      if (shown) showQr(shown);
+      return;
+    }
+    if (t.getAttribute && t.getAttribute('data-qr-void')) {
+      var voidDate = t.getAttribute('data-qr-void');
+      if (!confirm('Void the code for ' + prettyQrDate(voidDate) + '? It will stop working straight away.')) return;
+      await api('/api/admin/qr-codes/void', 'POST', { session_date: voidDate });
+      if ($('qrPreview').getAttribute('data-date') === voidDate) $('qrPreview').classList.remove('on');
+      say('Code voided for ' + prettyQrDate(voidDate) + '.', 'ok');
+      await loadQrCodes();
       return;
     }
     var row = t.closest ? t.closest('tr.click') : null;
