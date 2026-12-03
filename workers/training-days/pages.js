@@ -672,7 +672,9 @@ function prettyQrDate(ymd) {
   var p = ymd.split('-').map(Number);
   return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
-function qrUrlFor(token) { return location.origin + '__BASE__/?t=' + token; }
+// The printed QR always points at the check-in page on the club domain, whichever address the admin is opened from.
+var QR_CHECKIN_URL = 'https://cockburnlakes.com/training?t=';
+function qrUrlFor(token) { return QR_CHECKIN_URL + token; }
 var qrCodeList = [];
 
 async function loadQrCodes() {
