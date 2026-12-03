@@ -672,8 +672,8 @@ function prettyQrDate(ymd) {
   var p = ymd.split('-').map(Number);
   return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
-// The printed QR always points at the check-in page on the club domain, whichever address the admin is opened from.
-var QR_CHECKIN_URL = 'https://cockburnlakes.com/training?t=';
+// The printed QR always points at the check-in page, whichever address the admin is opened from.
+var QR_CHECKIN_URL = 'https://training-days.clfc2027.workers.dev/?t=';
 function qrUrlFor(token) { return QR_CHECKIN_URL + token; }
 var qrCodeList = [];
 
