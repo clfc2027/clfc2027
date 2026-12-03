@@ -12,3 +12,8 @@ run_worker_first = true
 [[r2_buckets]]
 binding = "HUB_ICONS"
 bucket_name = "hub-icons"
+
+# Players Fund page image (players-fund-page.jpg in the clfc-assets bucket), served at /players-fund-page.jpg.
+[[r2_buckets]]
+binding = "CLFC_ASSETS"
+bucket_name = "clfc-assets"
