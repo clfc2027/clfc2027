@@ -1,0 +1,16 @@
+# players-fund (Players Fund ledger and thermometer), served at cockburnlakes.com/fund through the club gate.
+name = "players-fund"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Members reach this only through cockburnlakes.com (behind the club gate), never the workers.dev address.
+workers_dev = false
+preview_urls = false
+
+# Fund entries live here (players_fund_entries). Shared database with the other CLFC Workers, new table only.
+[[d1_databases]]
+binding = "FLEXI"
+database_name = "clfc2026-flexi"
+database_id = "59096bce-7645-4f7b-a757-04290b67b063"
+
+# Secret set in the dashboard, not in this file: ADMIN_PASSCODE

@@ -171,6 +171,9 @@ test("sessions stop being valid after 30 days", async () => {
 
 test("path to service mapping is exact on tool prefixes", () => {
   assert.equal(targetBinding("/fines"), "FINES");
+  assert.equal(targetBinding("/fund"), "FUND");
+  assert.equal(targetBinding("/fund/api/fund"), "FUND");
+  assert.equal(targetBinding("/fundx"), "HUB");
   assert.equal(targetBinding("/finesx"), "HUB");
   assert.equal(targetBinding("/league"), "GAMEDAY");
   assert.equal(targetBinding("/leaguex"), "HUB");

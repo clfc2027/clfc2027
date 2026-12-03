@@ -49,6 +49,10 @@ binding = "FGK"
 service = "fgk"
 
 [[services]]
+binding = "FUND"
+service = "players-fund"
+
+[[services]]
 binding = "ADMIN"
 service = "admin"
 

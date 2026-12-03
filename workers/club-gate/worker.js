@@ -2,7 +2,7 @@
 //
 // D1 binding DB    -> playhq-warriors (member_directory: PIN check only)
 // D1 binding FLEXI -> clfc2026-flexi (gate_pin_attempts: lockout table)
-// Service bindings -> HUB (clfc2027), FINES, GAMEDAY, COACHES, PLAYERS, FGK, TRAINING, ADMIN
+// Service bindings -> HUB (clfc2027), FINES, FUND, GAMEDAY, COACHES, PLAYERS, FGK, TRAINING, ADMIN
 // Secret SESSION_SECRET (dashboard, never in the repo) signs the session cookie.
 //
 // Session: a 30-day signed cookie, set after a correct member PIN.
@@ -21,6 +21,7 @@ const PIN_REQUEST_SMS = "sms:+61451612744?body=%E2%9A%A0%EF%B8%8F%E2%9E%96%EF%B8
 // Everything else goes to the hub.
 const TOOLS = [
   { prefix: "/fines", binding: "FINES" },
+  { prefix: "/fund", binding: "FUND" },
   { prefix: "/fgk", binding: "FGK" },
   { prefix: "/players", binding: "PLAYERS" },
   { prefix: "/coaches", binding: "COACHES" },
