@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Upload pin-change-request-icon.png to hub-icons
+      - name: Upload change-pin-icon.png to hub-icons
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: .
-          command: r2 object put hub-icons/pin-change-request-icon.png --file=r2-uploads/pin-change-request-icon.png --content-type image/png
+          command: r2 object put hub-icons/change-pin-icon.png --file=r2-uploads/change-pin-icon.png --content-type image/png
