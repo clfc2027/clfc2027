@@ -39,15 +39,10 @@ export const FUND_HTML = `<!DOCTYPE html>
     background: linear-gradient(0deg, #e01e37 0%, #ff4d5e 65%, #ff8a94 100%);
     transition: height 1.2s ease-out;
   }
-  .tick { position: absolute; left: 2%; width: 13%; text-align: right; font-weight: 800; font-size: 2.6cqw; line-height: 1; transform: translateY(-50%); text-shadow: 0 0 6px #000; }
 
   /* Ledger: columns follow the image's divider lines (x 533, 870, 1008 within 405 to 1200). */
-  .ledger { position: absolute; left: 33.1%; width: 65%; top: 23.3%; }
+  .ledger { position: absolute; left: 33.1%; width: 65%; top: 28.4%; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  thead th {
-    height: 5.3cqw; padding: 0 1cqw; text-align: left; font-weight: 800; text-transform: uppercase;
-    font-size: 2.1cqw; letter-spacing: .03em; color: #ffffff; text-shadow: 0 0 6px #000;
-  }
   .body { max-height: 48.2cqw; overflow-y: auto; }
   tbody tr { height: 3.43cqw; }
   tbody td {
@@ -76,15 +71,8 @@ export const FUND_HTML = `<!DOCTYPE html>
 
   <main class="stage" id="stage">
     <div class="therm"><div class="fill" id="fill"></div></div>
-    <div id="scale"></div>
 
     <div class="ledger">
-      <table>
-        <colgroup><col class="col-date"><col class="col-name"><col class="col-amt"><col class="col-run"></colgroup>
-        <thead>
-          <tr><th>Date</th><th>Player / Contributor</th><th class="num">Amount</th><th class="num">Running total</th></tr>
-        </thead>
-      </table>
       <div class="body">
         <table>
           <colgroup><col class="col-date"><col class="col-name"><col class="col-amt"><col class="col-run"></colgroup>
@@ -121,17 +109,6 @@ export const FUND_HTML = `<!DOCTYPE html>
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
-  }
-
-  // Scale labels 0% to 100% in steps of 10%, lined up with the printed scale in the image.
-  function buildScale() {
-    var scale = document.getElementById("scale");
-    for (var i = 0; i <= 10; i++) {
-      var pct = i * 10;
-      var t = el("div", "tick", pct + "%");
-      t.style.top = (74.3 - pct * 0.485) + "%";
-      scale.appendChild(t);
-    }
   }
 
   function render(data) {
@@ -177,7 +154,6 @@ export const FUND_HTML = `<!DOCTYPE html>
       });
   }
 
-  buildScale();
   load();
   // Keep the page current while it is open on a screen at the club.
   setInterval(load, 60000);
