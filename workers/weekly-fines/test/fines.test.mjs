@@ -160,12 +160,15 @@ test("public and pending lists never expose the nominator, voters or PINs", asyn
   }
 });
 
-test("a member with no PlayHQ id is refused, not recorded anonymously", async () => {
+test("a member with no PlayHQ id can nominate, and admin sees them by name", async () => {
   const env = newEnv();
   const res = await nominate(env, "4444", "Sean", "Reason");
-  assert.equal(res.status, 409);
-  assert.equal((await pendingList(env)).fines.length, 0);
+  assert.equal(res.status, 200);
+  assert.equal((await pendingList(env)).fines.length, 1);
+  const admin = (await (await adminList(env)).json()).fines[0];
+  assert.equal(admin.nominator, "No Link");
 });
+
 
 test("wrong PIN is rejected and five misses lock the PIN for everyone from that IP", async () => {
   const env = newEnv();
@@ -257,8 +260,8 @@ test("voting refuses a wrong PIN, a missing choice, and a member with no PlayHQ 
   const id = await lodgeOne(env);
   assert.equal((await vote(env, id, "9999", "fine")).status, 401);
   assert.equal((await call(env, "POST", `/api/fines/${id}/vote`, { pin: "1111", choice: "maybe" })).status, 400);
-  assert.equal((await vote(env, id, "4444", "fine")).status, 409);
-  assert.equal((await pendingList(env)).fines[0].votes.fine, 0);
+  assert.equal((await vote(env, id, "4444", "fine")).status, 200, "unlinked member can vote");
+  assert.equal((await pendingList(env)).fines[0].votes.fine, 1);
 });
 
 test("voting on a fine that does not exist is refused", async () => {

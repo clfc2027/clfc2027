@@ -15,7 +15,8 @@
 // 5 FINE votes make it eligible; 5 LET GO votes make it ineligible; whichever comes first decides.
 // If neither side reaches 5 by the end of its week (Sunday, Perth time), it defaults to LET GO.
 // Only eligible fines count in the public totals.
-// A nominator's identity and a voter's identity are stored as playhq_player_id and never returned by any public route.
+// A nominator's and a voter's identity is stored as playhq_player_id, or as MD:<member id> for members
+// not yet linked to PlayHQ, so they can still nominate and vote. Never returned by any public route.
 
 import { passcodeState } from "../../shared/auth.js";
 import { INDEX_HTML, NOMINATE_HTML, VOTE_HTML, ADMIN_HTML } from "./pages.js";
@@ -236,6 +237,11 @@ async function recordFailure(flexi, ip) {
     .run();
 }
 
+// Stable key for a member's nominations and votes. Members not yet linked to PlayHQ use their directory id.
+export function memberKey(member) {
+  return member.playhq_player_id ? member.playhq_player_id : `MD:${member.id}`;
+}
+
 async function findMemberByPin(env, ip, pin) {
   await assertNotLocked(env.FLEXI, ip);
   const member = await env.DB.prepare(
@@ -314,9 +320,6 @@ async function nominate(request, env) {
 
   await ensureSchema(env.FLEXI);
   const member = await findMemberByPin(env, ip, pin);
-  if (!member.playhq_player_id) {
-    return fail("Your profile is not linked to PlayHQ yet. Ask the club admin to fix this before nominating.", 409);
-  }
 
   const name = cleanName(body.target_name);
   if (name.length < 2) return fail("Enter the name of the person being fined.");
@@ -336,7 +339,7 @@ async function nominate(request, env) {
          (target_name, target_key, reason, amount_cents, nominated_by, week_start, status, created_at, vote_closes_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'open', ?7, ?8)`
     )
-      .bind(name, name.toLowerCase(), reason, FINE_CENTS, member.playhq_player_id, weekStart, now, voteCloseAt(new Date(now)))
+      .bind(name, name.toLowerCase(), reason, FINE_CENTS, memberKey(member), weekStart, now, voteCloseAt(new Date(now)))
       .run();
   } catch (err) {
     if (/UNIQUE/i.test(String(err && err.message))) {
@@ -362,9 +365,6 @@ async function castVote(request, env, fineId) {
 
   await ensureSchema(env.FLEXI);
   const member = await findMemberByPin(env, ip, pin);
-  if (!member.playhq_player_id) {
-    return fail("Your profile is not linked to PlayHQ yet. Ask the club admin to fix this before voting.", 409);
-  }
 
   await closeExpiredVotes(env.FLEXI);
   const fine = await env.FLEXI.prepare(
@@ -380,7 +380,7 @@ async function castVote(request, env, fineId) {
     `INSERT INTO fine_votes (fine_id, voter_key, choice, voted_at) VALUES (?1, ?2, ?3, ?4)
        ON CONFLICT (fine_id, voter_key) DO NOTHING`
   )
-    .bind(fineId, member.playhq_player_id, choice, now)
+    .bind(fineId, memberKey(member), choice, now)
     .run();
   if (!inserted.meta || !inserted.meta.changes) {
     return fail("You have already voted on this fine. Votes are locked once cast.", 409);
@@ -443,10 +443,10 @@ async function adminList(env) {
   await ensureSchema(env.FLEXI);
   await closeExpiredVotes(env.FLEXI);
   const { results: members } = await env.DB.prepare(
-    `SELECT playhq_player_id, first_name, last_name FROM member_directory WHERE playhq_player_id IS NOT NULL`
+    `SELECT id, playhq_player_id, first_name, last_name FROM member_directory`
   ).all();
   const nominatorName = new Map(
-    members.map((m) => [m.playhq_player_id, `${m.first_name} ${m.last_name}`.trim()])
+    members.map((m) => [memberKey(m), `${m.first_name} ${m.last_name}`.trim()])
   );
   const { results } = await env.FLEXI.prepare(
     `SELECT id, target_name, reason, nominated_by, week_start, status, consensus, created_at, paid_at, decided_at
