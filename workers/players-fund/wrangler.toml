@@ -13,4 +13,9 @@ binding = "FLEXI"
 database_name = "clfc2026-flexi"
 database_id = "59096bce-7645-4f7b-a757-04290b67b063"
 
+# Page design image (players-fund-page.jpg in the clfc-assets bucket), served at /fund/background.jpg.
+[[r2_buckets]]
+binding = "CLFC_ASSETS"
+bucket_name = "clfc-assets"
+
 # Secret set in the dashboard, not in this file: ADMIN_PASSCODE

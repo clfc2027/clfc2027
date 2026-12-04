@@ -10,107 +10,63 @@ export const FUND_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Players Fund | Cockburn Lakes FC</title>
 <style>
-  :root {
-    --navy-deep: #050d24;
-    --navy: #0b1f4d;
-    --blue: #1f6bff;
-    --blue-glow: #3fa0ff;
-    --red: #e01e37;
-    --silver: #e6ecf5;
-    --line: rgba(63, 160, 255, .75);
-  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
   body {
+    margin: 0; padding: 12px;
     font-family: "Arial Narrow", "Segoe UI", Roboto, system-ui, sans-serif;
-    color: var(--silver);
-    background:
-      repeating-linear-gradient(135deg, rgba(31, 107, 255, .10) 0 14px, transparent 14px 34px),
-      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 60%, #0a1638 100%);
-    padding: 12px;
+    color: #ffffff; background: #050d24;
   }
-  .topbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; max-width: 960px; margin: 0 auto; }
+  .topbar { max-width: 960px; margin: 0 auto 10px; display: flex; justify-content: flex-start; }
   .btn {
     display: inline-block; text-decoration: none; font-weight: 700; padding: 9px 14px; border-radius: 6px;
-    font-size: .95rem; color: var(--silver); border: 2px solid var(--blue-glow); background: rgba(5, 13, 36, .6);
+    font-size: .95rem; color: #e6ecf5; border: 2px solid #3fa0ff; background: rgba(5, 13, 36, .85);
   }
   .btn:hover { background: rgba(31, 107, 255, .35); }
   .btn:focus-visible { outline: 3px solid #fca311; outline-offset: 3px; }
 
-  .header { max-width: 960px; margin: 14px auto 6px; text-align: center; }
-  .club { margin: 0; letter-spacing: .5em; font-size: clamp(.9rem, 2.4vw, 1.2rem); font-weight: 700; color: var(--silver); text-transform: uppercase; }
-  .title {
-    margin: 2px 0 0; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: .95;
-    font-size: clamp(2.6rem, 9vw, 5.6rem); letter-spacing: .02em;
-    background: linear-gradient(180deg, #ffffff 0%, #c9d6ea 45%, #8fa3c4 52%, #ffffff 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 0 12px rgba(63, 160, 255, .7));
+  /* The design image is the page. Everything else sits on top of it, positioned in the image's own proportions
+     (1224 x 1286), so the layout scales with the screen. Sizes use container units (cqw = 1% of the page width). */
+  .stage {
+    position: relative; width: 100%; max-width: 960px; margin: 0 auto;
+    aspect-ratio: 1224 / 1286; container-type: inline-size; overflow: hidden;
+    background: #050d24 center / 100% 100% no-repeat;
   }
-  .rule { height: 4px; max-width: 900px; margin: 10px auto 0; border-radius: 4px; background: linear-gradient(90deg, transparent, var(--blue-glow), var(--red), var(--blue-glow), transparent); }
 
-  .board { max-width: 960px; margin: 16px auto 0; display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 18px; align-items: stretch; }
-
-  /* Thermometer */
-  .thermo { position: relative; min-height: 420px; }
-  .scale { position: absolute; inset: 0; pointer-events: none; }
-  .tick { position: absolute; right: 60%; transform: translateY(50%); font-weight: 800; font-size: clamp(.8rem, 2vw, 1.05rem); white-space: nowrap; }
-  .tick::after { content: ""; position: absolute; left: 100%; top: 50%; width: 22px; height: 3px; background: var(--silver); transform: translateY(-50%); }
-  .tube {
-    position: absolute; left: 56%; width: 26%; top: 4%; bottom: 15%; border-radius: 999px;
-    background: #f4f7fb; border: 4px solid #ffffff; box-shadow: 0 0 0 3px var(--blue), 0 0 18px rgba(63, 160, 255, .6) inset;
-    overflow: hidden;
-  }
+  /* Thermometer: the tube interior runs from 0% (y 955) to 100% (y 332) of the image. */
+  .therm { position: absolute; left: 19.4%; width: 7.8%; top: 25.8%; height: 48.5%; overflow: hidden; border-radius: 999px; }
   .fill {
     position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-    background: linear-gradient(0deg, var(--red) 0%, #ff4d5e 60%, #ff8a94 100%);
+    background: linear-gradient(0deg, #e01e37 0%, #ff4d5e 65%, #ff8a94 100%);
     transition: height 1.2s ease-out;
   }
-  .bulb {
-    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 46%; aspect-ratio: 1;
-    border-radius: 50%; background: #f4f7fb; border: 4px solid #ffffff; box-shadow: 0 0 0 3px var(--blue), 0 0 18px rgba(63, 160, 255, .6);
-  }
-  .bulb::after {
-    content: ""; position: absolute; inset: 14%; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #ff8a94, var(--red) 70%);
-  }
+  .tick { position: absolute; left: 2%; width: 13%; text-align: right; font-weight: 800; font-size: 2.6cqw; line-height: 1; transform: translateY(-50%); text-shadow: 0 0 6px #000; }
 
-  /* Ledger */
-  .ledger-wrap { display: flex; flex-direction: column; min-width: 0; }
-  .ledger {
-    border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: rgba(5, 13, 36, .55);
-    box-shadow: 0 0 22px rgba(63, 160, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .05);
-  }
-  .ledger-scroll { max-height: 440px; overflow-y: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: clamp(.85rem, 2vw, 1rem); }
+  /* Ledger: columns follow the image's divider lines (x 533, 870, 1008 within 405 to 1200). */
+  .ledger { position: absolute; left: 33.1%; width: 65%; top: 23.3%; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   thead th {
-    position: sticky; top: 0; background: var(--navy); color: #fff; font-weight: 800; text-transform: uppercase;
-    letter-spacing: .04em; padding: 10px 8px; text-align: left; border-bottom: 2px solid var(--blue-glow);
+    height: 5.3cqw; padding: 0 1cqw; text-align: left; font-weight: 800; text-transform: uppercase;
+    font-size: 2.1cqw; letter-spacing: .03em; color: #ffffff; text-shadow: 0 0 6px #000;
   }
-  tbody td { padding: 9px 8px; border-bottom: 1px solid rgba(63, 160, 255, .35); vertical-align: middle; }
-  tbody tr:nth-child(even) td { background: rgba(31, 107, 255, .08); }
-  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .empty { text-align: center; padding: 26px 8px; opacity: .8; }
+  .body { max-height: 48.2cqw; overflow-y: auto; }
+  tbody tr { height: 3.43cqw; }
+  tbody td {
+    padding: 0 1cqw; font-size: 2.3cqw; color: #ffffff; text-shadow: 0 0 6px #000;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0;
+  }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .col-date { width: 16.1%; } .col-name { width: 42.4%; } .col-amt { width: 17.4%; } .col-run { width: 24.1%; }
+  .empty { text-align: center; }
 
+  /* Current total: the $ sign is in the image; the amount sits to its right. */
   .total {
-    position: relative; margin-top: 14px; height: 78px; align-self: flex-end; width: 100%;
-    clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
-    background: linear-gradient(180deg, var(--blue-glow), var(--blue) 40%, #0b3aa8);
-    padding: 6px 28px 0 44px; display: flex; flex-direction: column; justify-content: center;
-    box-shadow: 0 0 18px rgba(63, 160, 255, .55);
+    position: absolute; left: 49.5%; top: 84%; transform: translateY(-50%);
+    font-weight: 900; font-size: 4.6cqw; line-height: 1; font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px #000;
   }
-  .total::before {
-    content: ""; position: absolute; left: 18px; top: 10px; bottom: 10px; width: 8px; background: var(--red); transform: skewX(-12deg);
-  }
-  .total-label { margin: 0; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.9rem, 2.2vw, 1.2rem); }
-  .total-amount { margin: 0; font-weight: 900; font-size: clamp(1.6rem, 5vw, 2.4rem); font-variant-numeric: tabular-nums; }
 
-  .footer { max-width: 960px; margin: 16px auto 0; text-align: center; font-size: .9rem; }
-  .footer a { color: var(--blue-glow); }
-
-  @media (max-width: 680px) {
-    .board { grid-template-columns: 1fr; }
-    .thermo { min-height: 320px; max-width: 260px; margin: 0 auto; width: 100%; }
-  }
+  .footer { max-width: 960px; margin: 10px auto 0; text-align: center; font-size: .9rem; }
+  .footer a { color: #3fa0ff; }
 </style>
 </head>
 <body>
@@ -118,40 +74,26 @@ export const FUND_HTML = `<!DOCTYPE html>
     <a class="btn" href="/">&larr; Return to hub</a>
   </div>
 
-  <header class="header">
-    <p class="club">Cockburn Lakes</p>
-    <h1 class="title">Players Fund</h1>
-    <div class="rule"></div>
-  </header>
+  <main class="stage" id="stage">
+    <div class="therm"><div class="fill" id="fill"></div></div>
+    <div id="scale"></div>
 
-  <main class="board">
-    <div class="thermo" aria-label="Fund thermometer" role="img" id="thermo">
-      <div class="scale" id="scale"></div>
-      <div class="tube"><div class="fill" id="fill"></div></div>
-      <div class="bulb"></div>
-    </div>
-
-    <div class="ledger-wrap">
-      <div class="ledger">
-        <div class="ledger-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Player / Contributor</th>
-                <th class="num">Amount</th>
-                <th class="num">Running total</th>
-              </tr>
-            </thead>
-            <tbody id="rows"><tr><td class="empty" colspan="4">Loading…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="total">
-        <p class="total-label">Current total</p>
-        <p class="total-amount" id="total">$0.00</p>
+    <div class="ledger">
+      <table>
+        <colgroup><col class="col-date"><col class="col-name"><col class="col-amt"><col class="col-run"></colgroup>
+        <thead>
+          <tr><th>Date</th><th>Player / Contributor</th><th class="num">Amount</th><th class="num">Running total</th></tr>
+        </thead>
+      </table>
+      <div class="body">
+        <table>
+          <colgroup><col class="col-date"><col class="col-name"><col class="col-amt"><col class="col-run"></colgroup>
+          <tbody id="rows"><tr><td class="empty" colspan="4">Loading&hellip;</td></tr></tbody>
+        </table>
       </div>
     </div>
+
+    <div class="total" id="total">$0.00</div>
   </main>
 
   <p class="footer"><a href="/fund/admin">Admin</a></p>
@@ -160,6 +102,10 @@ export const FUND_HTML = `<!DOCTYPE html>
 (function () {
   var BASE = location.pathname.indexOf("/fund") === 0 ? "/fund" : "";
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var stage = document.getElementById("stage");
+
+  // The page design is the image stored in the clfc-assets bucket, served by this Worker.
+  stage.style.backgroundImage = 'url("' + BASE + '/background.jpg")';
 
   function money(cents) {
     return "$" + (cents / 100).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -177,38 +123,38 @@ export const FUND_HTML = `<!DOCTYPE html>
     return n;
   }
 
-  // Scale labels 0% to 100% in steps of 10%, lined up with the tube.
+  // Scale labels 0% to 100% in steps of 10%, lined up with the printed scale in the image.
   function buildScale() {
     var scale = document.getElementById("scale");
     for (var i = 0; i <= 10; i++) {
       var pct = i * 10;
       var t = el("div", "tick", pct + "%");
-      t.style.bottom = "calc(15% + " + (pct * 0.81) + "%)";
+      t.style.top = (74.3 - pct * 0.485) + "%";
       scale.appendChild(t);
     }
   }
 
   function render(data) {
     document.getElementById("fill").style.height = data.percent + "%";
-    document.getElementById("total").textContent = money(data.total_cents);
-    document.getElementById("thermo").setAttribute("aria-label", "Fund at " + Math.round(data.percent) + " percent");
+    document.getElementById("total").textContent = money(data.total_cents).replace("$", "");
+    stage.setAttribute("aria-label", "Players Fund, " + money(data.total_cents) + " raised");
 
     var rows = document.getElementById("rows");
     rows.textContent = "";
     if (!data.entries.length) {
-      var empty = el("tr");
-      var td = el("td", "empty", "No contributions yet.");
-      td.colSpan = 4;
-      empty.appendChild(td);
-      rows.appendChild(empty);
+      var tr0 = el("tr");
+      var td0 = el("td", "empty", "No contributions yet.");
+      td0.colSpan = 4;
+      tr0.appendChild(td0);
+      rows.appendChild(tr0);
       return;
     }
     data.entries.forEach(function (e) {
       var tr = el("tr");
       tr.appendChild(el("td", null, niceDate(e.date)));
       tr.appendChild(el("td", null, e.contributor));
-      tr.appendChild(el("td", "num", money(e.amount_cents)));
-      tr.appendChild(el("td", "num", money(e.running_cents)));
+      tr.appendChild(el("td", "num", money(e.amount_cents).replace("$", "")));
+      tr.appendChild(el("td", "num", money(e.running_cents).replace("$", "")));
       rows.appendChild(tr);
     });
   }
@@ -236,7 +182,7 @@ export const FUND_HTML = `<!DOCTYPE html>
   // Keep the page current while it is open on a screen at the club.
   setInterval(load, 60000);
 })();
-</script>
+<\/script>
 </body>
 </html>`;
 
