@@ -107,7 +107,8 @@ async function ensureSchema(flexi) {
          created_at TEXT NOT NULL,
          paid_at TEXT,
          consensus TEXT CHECK (consensus IS NULL OR consensus IN ('fine','let_go')),
-         decided_at TEXT
+         decided_at TEXT,
+         vote_closes_at TEXT
        )`
     )
     .run();
@@ -144,14 +145,16 @@ async function ensureSchema(flexi) {
   schemaReady.add(flexi);
 }
 
-// Databases created before voting existed get the two new columns. Fines already on the
-// board when voting goes live are treated as decided FINE, so they keep counting.
-// This runs only when the consensus column is added, so it cannot touch fines lodged later.
-async function migrateConsensus(flexi) {
-  try {
-    await flexi.prepare(`ALTER TABLE weekly_fines ADD COLUMN decided_at TEXT`).run();
-  } catch (err) {
-    if (!/duplicate column/i.test(String(err && err.message))) throw err;
+// Databases created before voting existed get the new columns. Fines already open when voting
+// goes live go to a vote like any other, with their deadline at the end of the current Perth week.
+// This runs only when the consensus column is added, so it cannot reset fines lodged later.
+async function migrateConsensus(flexi, now = new Date()) {
+  for (const column of ["decided_at TEXT", "vote_closes_at TEXT"]) {
+    try {
+      await flexi.prepare(`ALTER TABLE weekly_fines ADD COLUMN ${column}`).run();
+    } catch (err) {
+      if (!/duplicate column/i.test(String(err && err.message))) throw err;
+    }
   }
   try {
     await flexi
@@ -164,18 +167,25 @@ async function migrateConsensus(flexi) {
     throw err;
   }
   await flexi
-    .prepare(`UPDATE weekly_fines SET consensus = 'fine', decided_at = created_at WHERE consensus IS NULL`)
+    .prepare(`UPDATE weekly_fines SET vote_closes_at = ?1 WHERE vote_closes_at IS NULL`)
+    .bind(voteCloseAt(now))
     .run();
 }
 
-// Any unvoted fine from an earlier Perth week is let go. Called before reads and votes that depend on it.
+// Voting for a fine closes at the start of the next Perth week (Monday 00:00 Perth, i.e. the end of Sunday).
+export function voteCloseAt(date = new Date()) {
+  const monday = Date.parse(perthWeekStart(date) + "T00:00:00Z") - PERTH_OFFSET_MS;
+  return new Date(monday + 7 * 24 * 60 * 60 * 1000).toISOString();
+}
+
+// Any fine still unvoted at its deadline is let go. Called before reads and votes that depend on it.
 export async function closeExpiredVotes(flexi, now = new Date()) {
   await flexi
     .prepare(
-      `UPDATE weekly_fines SET consensus = 'let_go', decided_at = ?2
-         WHERE consensus IS NULL AND week_start < ?1`
+      `UPDATE weekly_fines SET consensus = 'let_go', decided_at = ?1
+         WHERE consensus IS NULL AND vote_closes_at <= ?1`
     )
-    .bind(perthWeekStart(now), now.toISOString())
+    .bind(now.toISOString())
     .run();
 }
 
@@ -323,10 +333,10 @@ async function nominate(request, env) {
   try {
     await env.FLEXI.prepare(
       `INSERT INTO weekly_fines
-         (target_name, target_key, reason, amount_cents, nominated_by, week_start, status, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'open', ?7)`
+         (target_name, target_key, reason, amount_cents, nominated_by, week_start, status, created_at, vote_closes_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'open', ?7, ?8)`
     )
-      .bind(name, name.toLowerCase(), reason, FINE_CENTS, member.playhq_player_id, weekStart, now)
+      .bind(name, name.toLowerCase(), reason, FINE_CENTS, member.playhq_player_id, weekStart, now, voteCloseAt(new Date(now)))
       .run();
   } catch (err) {
     if (/UNIQUE/i.test(String(err && err.message))) {

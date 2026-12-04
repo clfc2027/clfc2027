@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import worker, { perthWeekStart, countWords, closeExpiredVotes } from "../worker.js";
+import worker, { perthWeekStart, countWords, closeExpiredVotes, voteCloseAt } from "../worker.js";
 
 function makeD1(db) {
   return {
@@ -408,7 +408,7 @@ test("public, vote and admin pages are served by the Worker", async () => {
   assert.match(await admin.text(), /Weekly Fines admin/);
 });
 
-test("a database from before voting keeps its existing fines as eligible", async () => {
+function legacyEnv() {
   const flexi = new DatabaseSync(":memory:");
   flexi.exec(`CREATE TABLE weekly_fines (
     id INTEGER PRIMARY KEY AUTOINCREMENT, target_name TEXT NOT NULL, target_key TEXT NOT NULL,
@@ -419,14 +419,41 @@ test("a database from before voting keeps its existing fines as eligible", async
     VALUES ('Sean', 'sean', 'Old fine', 'PH-GAV', '2026-11-23', '2026-11-24T02:00:00Z')`);
   const members = new DatabaseSync(":memory:");
   members.exec(`CREATE TABLE member_directory (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, pin TEXT, playhq_player_id TEXT)`);
-  const env = { DB: makeD1(members), FLEXI: makeD1(flexi), ADMIN_PASSCODE: "letmein" };
-  const list = await publicList(env);
-  assert.equal(list.total_cents, 200, "existing open fine still counts");
-  // A fine lodged after the migration is pending, not eligible.
-  MEMBERS.forEach((m) => members.prepare(`INSERT INTO member_directory VALUES (?, ?, ?, ?, ?)`).run(m.id, m.first_name, m.last_name, m.pin, m.playhq_player_id));
-  assert.equal((await nominate(env, "1111", "Tom", "New fine")).status, 200);
+  const ins = members.prepare(`INSERT INTO member_directory VALUES (?, ?, ?, ?, ?)`);
+  MEMBERS.forEach((m) => ins.run(m.id, m.first_name, m.last_name, m.pin, m.playhq_player_id));
+  return { flexi, env: { DB: makeD1(members), FLEXI: makeD1(flexi), ADMIN_PASSCODE: "letmein" } };
+}
+
+test("fines already open at the switch go back to a vote, not straight to eligible", async () => {
+  const { env } = legacyEnv();
+  assert.equal((await publicList(env)).total_cents, 0, "existing fine no longer counts until voted");
+  const pending = await pendingList(env);
+  assert.equal(pending.fines.length, 1);
+  assert.equal(pending.fines[0].target_name, "Sean");
+  await castVotes(env, pending.fines[0].id, "fine", 5);
   assert.equal((await publicList(env)).total_cents, 200);
-  assert.equal((await pendingList(env)).fines.length, 1);
+});
+
+test("a fine from before voting that nobody votes on is let go at the end of the week", async () => {
+  const { flexi, env } = legacyEnv();
+  await publicList(env); // runs the migration
+  const row = flexi.prepare(`SELECT vote_closes_at FROM weekly_fines`).get();
+  assert.ok(row.vote_closes_at, "deadline set by the migration");
+  await closeExpiredVotes(env.FLEXI, new Date(Date.parse(row.vote_closes_at) - 60 * 1000));
+  assert.equal((await pendingList(env)).fines.length, 1, "still open a minute before the deadline");
+  await closeExpiredVotes(env.FLEXI, new Date(Date.parse(row.vote_closes_at) + 60 * 1000));
+  assert.equal((await pendingList(env)).fines.length, 0);
+  assert.equal((await adminList(env).then((r) => r.json())).fines[0].state, "let_go");
+});
+
+test("new fines close for voting at the end of their Perth week", async () => {
+  const env = newEnv();
+  const id = await lodgeOne(env);
+  const row = await env.FLEXI.prepare(`SELECT week_start, vote_closes_at FROM weekly_fines WHERE id = ?1`).bind(id).first();
+  // Monday 00:00 Perth after the week's start: Sunday night is the last moment to vote.
+  assert.equal(row.vote_closes_at, new Date(Date.parse(row.week_start + "T00:00:00Z") - 8 * 3600e3 + 7 * 86400e3).toISOString());
+  // Wednesday 2 Dec 2026 in Perth: the week closes Monday 7 Dec 2026 00:00 Perth.
+  assert.equal(voteCloseAt(new Date("2026-12-02T04:00:00Z")), "2026-12-06T16:00:00.000Z");
 });
 
 test("perthWeekStart uses Monday start in Perth time", () => {
