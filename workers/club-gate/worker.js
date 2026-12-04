@@ -9,7 +9,6 @@
 // ADMIN is outside the gate: it has its own passcode.
 
 import { heroBytes } from "./hero.js";
-import { confirmBytes } from "./confirm.js";
 
 const COOKIE = "clfc_session";
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -123,7 +122,7 @@ export function gatePage(message = "") {
 </head>
 <body>
 <main class="card">
-  <img class="hero" src="/gate/hero.jpg?v=2" alt="Cockburn Lakes FC">
+  <img class="hero" src="/gate/hero.jpg?v=3" alt="Cockburn Lakes FC">
   <h1>Members only</h1>
   <p>Enter your 4-digit PIN to open the club hub.</p>
   <form id="form" method="post" action="/gate/login" autocomplete="off">
@@ -191,14 +190,12 @@ export function welcomePage() {
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #14213d; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; box-sizing: border-box; }
   .card { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 360px; text-align: center; color: #1d1d1f; }
-  .hero { display: block; width: 100%; height: auto; border-radius: 8px; margin-bottom: 14px; }
   h1 { margin: 0 0 6px; font-size: 1.3rem; color: #14213d; }
   p { margin: 0; color: #5b6270; }
 </style>
 </head>
 <body>
 <main class="card">
-  <img class="hero" src="/gate/confirm.jpg?v=1" alt="">
   <h1>You are in</h1>
   <p>Opening the club hub...</p>
 </main>
@@ -254,9 +251,6 @@ export default {
     const path = url.pathname;
 
     // Gate artwork is public: it is the picture on the sign-in page itself.
-    if (path === "/gate/confirm.jpg") {
-      return new Response(confirmBytes(), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" } });
-    }
     if (path === "/gate/hero.jpg") {
       return new Response(heroBytes(), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" } });
     }
