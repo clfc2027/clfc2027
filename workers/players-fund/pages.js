@@ -34,6 +34,10 @@ export const FUND_HTML = `<!DOCTYPE html>
 
   /* Thermometer: the tube interior runs from 0% (y 955) to 100% (y 332) of the image. */
   .therm { position: absolute; left: 19.4%; width: 7.8%; top: 25.8%; height: 48.5%; overflow: hidden; border-radius: 999px; }
+  .bulb-fill {
+    position: absolute; left: 22.9%; top: 78.5%; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%);
+    border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a94 0%, #e01e37 70%);
+  }
   .fill {
     position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
     background: linear-gradient(0deg, #e01e37 0%, #ff4d5e 65%, #ff8a94 100%);
@@ -55,7 +59,7 @@ export const FUND_HTML = `<!DOCTYPE html>
 
   /* Current total: the $ sign is in the image; the amount sits to its right. */
   .total {
-    position: absolute; left: 49.5%; top: 84%; transform: translateY(-50%);
+    position: absolute; left: 49.7%; top: 86.5%; transform: translateY(-50%);
     font-weight: 900; font-size: 4.6cqw; line-height: 1; font-variant-numeric: tabular-nums;
     text-shadow: 0 0 8px #000;
   }
@@ -71,6 +75,7 @@ export const FUND_HTML = `<!DOCTYPE html>
 
   <main class="stage" id="stage">
     <div class="therm"><div class="fill" id="fill"></div></div>
+    <div class="bulb-fill"></div>
 
     <div class="ledger">
       <div class="body">
@@ -89,7 +94,6 @@ export const FUND_HTML = `<!DOCTYPE html>
 <script>
 (function () {
   var BASE = location.pathname.indexOf("/fund") === 0 ? "/fund" : "";
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var stage = document.getElementById("stage");
 
   // The page design is the image stored in the clfc-assets bucket, served by this Worker.
@@ -101,7 +105,7 @@ export const FUND_HTML = `<!DOCTYPE html>
 
   function niceDate(ymd) {
     var p = ymd.split("-");
-    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1] + " " + p[0];
+    return Number(p[2]) + "/" + Number(p[1]);
   }
 
   function el(tag, cls, text) {
