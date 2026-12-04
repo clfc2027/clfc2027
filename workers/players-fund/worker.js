@@ -1,9 +1,10 @@
 // players-fund Worker: the Players Fund ledger and thermometer.
 //
+// R2 binding CLFC_ASSETS -> clfc-assets (players-fund-page.jpg, the page design)
 // D1 binding FLEXI -> clfc2026-flexi (players_fund_entries; shared with the other CLFC Workers, new table only)
 // Secret ADMIN_PASSCODE (dashboard, never in the repo)
 //
-// Public:  GET /, GET /admin (page), GET /api/fund (entries, running totals, total; no ids)
+// Public:  GET /, GET /background.jpg (design image from clfc-assets), GET /admin (page), GET /api/fund (entries, running totals, total; no ids)
 // Admin:   POST /api/admin/fund (list, with ids), POST /api/admin/fund/add,
 //          POST /api/admin/fund/:id/delete
 //
@@ -198,6 +199,15 @@ async function deleteEntry(env, id) {
 
 const ADMIN_DELETE = /^\/api\/admin\/fund\/(\d+)\/delete$/;
 
+// Serves an object from R2 (the page design image in the clfc-assets bucket).
+async function serveR2(bucket, key, cacheControl) {
+  if (!bucket) return new Response("Not found", { status: 404 });
+  const obj = await bucket.get(key);
+  if (!obj) return new Response("Not found", { status: 404 });
+  const type = (obj.httpMetadata && obj.httpMetadata.contentType) || "image/jpeg";
+  return new Response(obj.body, { headers: { "Content-Type": type, "Cache-Control": cacheControl } });
+}
+
 function page(request, html) {
   return new Response(request.method === "HEAD" ? null : html, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" },
@@ -214,6 +224,9 @@ export default {
     try {
       if ((method === "GET" || method === "HEAD") && pathname === "/") {
         return page(request, FUND_HTML);
+      }
+      if ((method === "GET" || method === "HEAD") && pathname === "/background.jpg") {
+        return serveR2(env.CLFC_ASSETS, "players-fund-page.jpg", "public, max-age=3600");
       }
       if ((method === "GET" || method === "HEAD") && pathname === "/admin") {
         return page(request, ADMIN_HTML);
