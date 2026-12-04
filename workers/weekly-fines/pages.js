@@ -44,7 +44,7 @@ export const INDEX_HTML = `<!DOCTYPE html>
     <div class="wall" id="wall"><p class="wall-empty">Loading…</p></div>
     <a class="fine-btn" href="/fines/nominate" aria-label="Fine someone"></a>
   </main>
-  <p class="footer"><a href="/fines/admin">Admin</a></p>
+  <p class="footer"><a href="/fines/vote">Vote on fines</a> &middot; <a href="/fines/admin">Admin</a></p>
 
 <script>
 (function () {
@@ -143,7 +143,7 @@ ${BACK_BUTTONS}
 <main>
   <section>
     <h1>Fine someone</h1>
-    <p class="rules">Enter your PIN, the name of the person being fined and a reason of 49 words or fewer. You can nominate one person per week (weeks start Monday). Your name is not shown.</p>
+    <p class="rules">Enter your PIN, the name of the person being fined and a reason of 49 words or fewer. You can nominate one person per week (weeks start Monday). Your name is not shown. Your nomination goes to a members' vote before it counts.</p>
     <form id="form" autocomplete="off">
       <label for="pin">Your PIN</label>
       <input id="pin" type="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
@@ -226,6 +226,166 @@ ${BACK_BUTTONS}
 </html>
 `;
 
+export const VOTE_HTML = `<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vote on fines | Cockburn Lakes FC</title>
+<style>
+  :root { --navy: #14213d; --ink: #1d1d1f; --muted: #5b6270; --line: #e3e6ec; --red: #b42318; --green: #067647; --amber: #b54708; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.9)), url("/fines/wallpaper-fine") center / cover fixed no-repeat, #ffffff; min-height: 100vh; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .topbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; max-width: 760px; margin: 0 auto; padding: 12px 16px 0; }
+  .btn { display: inline-block; background: var(--navy); color: #fff; text-decoration: none; font-weight: 600; padding: 9px 14px; border-radius: 6px; font-size: .95rem; }
+  .btn.light { background: #fff; color: var(--navy); border: 1px solid var(--line); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  h1 { margin: 0 0 12px; font-size: 1.3rem; color: var(--navy); }
+  h2 { margin: 0 0 4px; font-size: 1.05rem; color: var(--navy); }
+  .rules { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+  label { display: block; font-weight: 600; margin: 0 0 4px; }
+  input { width: 100%; max-width: 220px; font: inherit; padding: 10px; border: 1px solid #c9ced8; border-radius: 6px; }
+  .fine { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-top: 12px; }
+  .fine-reason { margin: 6px 0; line-height: 1.35; word-break: break-word; }
+  .fine-meta { color: var(--muted); font-size: .85rem; }
+  .tally { margin: 8px 0; font-weight: 600; }
+  .tally .fine-count { color: var(--green); }
+  .tally .let-go-count { color: var(--amber); }
+  .votes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .votes button { flex: 1 1 140px; border: 0; padding: 12px 14px; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; color: #fff; }
+  .votes .vote-fine { background: var(--red); }
+  .votes .vote-let-go { background: #475467; }
+  .votes button:disabled { opacity: .5; cursor: default; }
+  .empty { color: var(--muted); }
+  .msg { margin-top: 12px; font-weight: 600; }
+  .msg.ok { color: var(--green); }
+  .msg.err { color: var(--red); }
+</style>
+</head>
+<body>
+${BACK_BUTTONS}
+<main>
+  <section>
+    <h1>Vote on fines</h1>
+    <p class="rules">Enter your PIN, then vote FINE or LET GO on each fine. A fine counts once 5 members vote FINE, or 5 vote LET GO, whichever comes first. If neither side reaches 5 by the end of Sunday (Perth time), the fine is let go. Votes are final and show as counts only.</p>
+    <label for="pin">Your PIN</label>
+    <input id="pin" type="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+
+  <section>
+    <h2>Fines open for voting</h2>
+    <div id="list"><p class="empty">Loading…</p></div>
+  </section>
+</main>
+${BACK_BUTTONS}
+
+<script>
+(function () {
+  var BASE = location.pathname.indexOf("/fines") === 0 ? "/fines" : "";
+  var NEEDED = 5;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text != null) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+
+  function setMsg(text, ok) {
+    var msg = $("msg");
+    msg.textContent = text || "";
+    msg.className = "msg" + (text ? (ok ? " ok" : " err") : "");
+  }
+
+  function vote(fine, choice, buttons) {
+    var pin = $("pin").value.replace(/[^0-9]/g, "");
+    if (!/^[0-9]{4}$/.test(pin)) {
+      setMsg("Enter your 4-digit PIN first.", false);
+      return;
+    }
+    buttons.forEach(function (b) { b.disabled = true; });
+    fetch(BASE + "/api/fines/" + fine.id + "/vote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ pin: pin, choice: choice })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
+      .then(function (res) {
+        if (!res.body.ok) {
+          setMsg(res.body.error || "Something went wrong.", false);
+          buttons.forEach(function (b) { b.disabled = false; });
+          return;
+        }
+        setMsg(res.body.message, true);
+        load();
+      })
+      .catch(function () {
+        setMsg("Could not reach the server. Try again.", false);
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
+  }
+
+  function render(fines) {
+    var list = $("list");
+    list.textContent = "";
+    if (!fines.length) {
+      list.appendChild(el("p", "No fines are waiting for a vote right now.", "empty"));
+      return;
+    }
+    fines.forEach(function (f) {
+      var box = el("div", null, "fine");
+      box.appendChild(el("h2", f.target_name));
+      box.appendChild(el("p", f.reason, "fine-reason"));
+      box.appendChild(el("div", f.date, "fine-meta"));
+
+      var tally = el("div", null, "tally");
+      tally.appendChild(el("span", "FINE: " + f.votes.fine + " of " + NEEDED, "fine-count"));
+      tally.appendChild(document.createTextNode("   "));
+      tally.appendChild(el("span", "LET GO: " + f.votes.let_go + " of " + NEEDED, "let-go-count"));
+      box.appendChild(tally);
+
+      var row = el("div", null, "votes");
+      var fineBtn = el("button", "FINE", "vote-fine");
+      var letGoBtn = el("button", "LET GO", "vote-let-go");
+      fineBtn.type = "button";
+      letGoBtn.type = "button";
+      var buttons = [fineBtn, letGoBtn];
+      fineBtn.addEventListener("click", function () { vote(f, "fine", buttons); });
+      letGoBtn.addEventListener("click", function () { vote(f, "let_go", buttons); });
+      row.appendChild(fineBtn);
+      row.appendChild(letGoBtn);
+      box.appendChild(row);
+
+      list.appendChild(box);
+    });
+  }
+
+  function load() {
+    return fetch(BASE + "/api/fines/pending", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.error || "unavailable");
+        NEEDED = d.needed;
+        render(d.fines);
+      })
+      .catch(function () {
+        var list = $("list");
+        list.textContent = "";
+        list.appendChild(el("p", "Could not load the fines. Refresh to try again.", "empty"));
+      });
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
+`;
+
 export const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="en-AU">
 <head>
@@ -251,6 +411,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   th { color: var(--muted); font-weight: 600; }
   .status-open { color: var(--red); font-weight: 600; }
   .status-paid { color: var(--green); font-weight: 600; }
+  .status-voting { color: #b54708; font-weight: 600; }
   .muted { color: var(--muted); }
   .msg { margin-top: 10px; font-weight: 600; }
   .msg.err { color: var(--red); }
@@ -279,7 +440,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
 
   <section id="list" hidden>
     <div class="filters">
-      <button class="secondary" id="show-open" type="button">Open</button>
+      <button class="secondary" id="show-voting" type="button">Voting</button>
+      <button class="secondary" id="show-eligible" type="button">Eligible</button>
+      <button class="secondary" id="show-let-go" type="button">Let go</button>
       <button class="secondary" id="show-paid" type="button">Paid</button>
       <button class="secondary" id="show-all" type="button">All</button>
       <button class="secondary" id="refresh" type="button">Refresh</button>
@@ -301,7 +464,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   var $ = function (id) { return document.getElementById(id); };
   var passcode = "";
   var fines = [];
-  var filter = "open";
+  var filter = "eligible";
+  var STATE_LABEL = { voting: "Voting", eligible: "Eligible", let_go: "Let go", paid: "Paid" };
 
   function el(tag, text, cls) {
     var n = document.createElement(tag);
@@ -325,11 +489,18 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     });
   }
 
+  function statusCell(f) {
+    if (f.state === "paid") return el("td", "Paid " + (f.paid_at || "").slice(0, 10), "status-paid");
+    if (f.state === "eligible") return el("td", "Eligible", "status-open");
+    if (f.state === "let_go") return el("td", "Let go", "muted");
+    return el("td", "Voting: FINE " + f.votes.fine + "/5, LET GO " + f.votes.let_go + "/5", "status-voting");
+  }
+
   function render() {
     var rows = $("rows");
     rows.textContent = "";
     var shown = fines.filter(function (f) {
-      return filter === "all" || f.status === filter;
+      return filter === "all" || f.state === filter;
     });
     shown.forEach(function (f) {
       var tr = document.createElement("tr");
@@ -337,14 +508,13 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       tr.appendChild(el("td", f.reason));
       tr.appendChild(el("td", f.nominator, "muted"));
       tr.appendChild(el("td", f.week_start));
-      tr.appendChild(el("td", f.status === "open" ? "Open" : "Paid " + (f.paid_at || "").slice(0, 10),
-        f.status === "open" ? "status-open" : "status-paid"));
+      tr.appendChild(statusCell(f));
 
       var actions = el("td");
       var box = el("div", null, "actions");
-      if (f.status === "open") {
+      if (f.state === "eligible") {
         box.appendChild(actionButton("Mark paid", "paid", f.id));
-      } else {
+      } else if (f.state === "paid") {
         box.appendChild(actionButton("Reopen", "reopen", f.id, "secondary"));
       }
       box.appendChild(actionButton("Delete", "delete", f.id, "danger"));
@@ -358,10 +528,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       empty.firstChild.colSpan = 6;
       rows.appendChild(empty);
     }
-    var open = fines.filter(function (f) { return f.status === "open"; });
-    var owed = open.length * 2;
-    $("summary").textContent = open.length + " open ($" + owed + " owed), " +
-      (fines.length - open.length) + " paid";
+    var count = function (s) { return fines.filter(function (f) { return f.state === s; }).length; };
+    $("summary").textContent = count("eligible") + " eligible ($" + count("eligible") * 2 + " owed), " +
+      count("voting") + " voting, " + count("let_go") + " let go, " + count("paid") + " paid";
   }
 
   function actionButton(label, action, id, cls) {
@@ -403,7 +572,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   $("pass").addEventListener("keydown", function (e) {
     if (e.key === "Enter") $("load").click();
   });
-  $("show-open").addEventListener("click", function () { filter = "open"; render(); });
+  $("show-voting").addEventListener("click", function () { filter = "voting"; render(); });
+  $("show-eligible").addEventListener("click", function () { filter = "eligible"; render(); });
+  $("show-let-go").addEventListener("click", function () { filter = "let_go"; render(); });
   $("show-paid").addEventListener("click", function () { filter = "paid"; render(); });
   $("show-all").addEventListener("click", function () { filter = "all"; render(); });
   $("refresh").addEventListener("click", function () { load(); });
