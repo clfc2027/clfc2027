@@ -34,17 +34,25 @@ export const INDEX_HTML = `<!DOCTYPE html>
   .fine-btn:focus-visible { outline: 3px solid #fca311; outline-offset: 3px; }
   .footer { max-width: 600px; margin: 0 auto; padding: 12px; text-align: center; font-size: .9rem; }
   .footer a { color: var(--navy); }
+  .btn.vote-gold { background: linear-gradient(135deg, #ffe066, #ffb703); color: #14213d; font-size: 1.2rem; font-weight: 900; letter-spacing: .03em; padding: 12px 22px; border-radius: 10px; border: 2px solid #fff3b0; animation: vote-gold-pulse 1.6s ease-in-out infinite; }
+  .btn.vote-gold:focus-visible { outline: 3px solid #14213d; outline-offset: 3px; }
+  @keyframes vote-gold-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 8px 2px rgba(255,200,0,.55); }
+    50% { transform: scale(1.07); box-shadow: 0 0 24px 10px rgba(255,200,0,.9); }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn.vote-gold { animation: none; box-shadow: 0 0 16px 6px rgba(255,200,0,.8); } }
 </style>
 </head>
 <body>
   <div class="topbar">
     <a class="btn light" href="/">&larr; Return to hub</a>
+    <a class="btn vote-gold" href="/fines/vote">Vote on fines</a>
   </div>
   <main class="stage">
     <div class="wall" id="wall"><p class="wall-empty">Loading…</p></div>
     <a class="fine-btn" href="/fines/nominate" aria-label="Fine someone"></a>
   </main>
-  <p class="footer"><a href="/fines/vote">Vote on fines</a> &middot; <a href="/fines/admin">Admin</a></p>
+  <p class="footer"><a href="/fines/admin">Admin</a></p>
 
 <script>
 (function () {
