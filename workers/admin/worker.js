@@ -1825,7 +1825,7 @@ function getDashboardView(view) {
   var html = getDashboard();
   if (view === "members") {
     return html
-      .replace("</head>", "<style>#app .card:not(.members-card){display:none!important}</style></head>")
+      .replace("</head>", "<style>#app .card:not(.members-card){display:none!important}.members-card h3{font-size:22px;margin-bottom:10px}.members-card p{font-size:17px;margin-bottom:14px}.members-card input,.members-card select{font-size:19px!important;padding:14px!important}.members-card select[size]{font-size:18px!important}.members-card button{font-size:19px;padding:14px 18px;width:100%}.members-card .status{font-size:17px}.members-card .pin-reveal .name{font-size:19px}.members-card .pin-reveal .pin{font-size:40px}</style></head>")
       .replace("<h1>PlayHQ Admin</h1>", "<h1>Admin Members</h1>")
       .replace('<a id="backBtn" href="/">← Hub</a>', '<a id="backBtn" href="/admin">← Admin operations</a>');
   }
