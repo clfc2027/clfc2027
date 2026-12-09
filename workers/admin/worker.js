@@ -972,10 +972,22 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="card">
 <h3>🔑 Member PIN Lookup</h3>
 <p>Select a member to reveal their PIN so you can forward it on.</p>
-<select id="memberSelect"><option value="">Loading members...</option></select>
+<input type="search" id="memberSearch" placeholder="Start typing a name..." autocomplete="off" oninput="filterMembers()" style="width:100%;margin-bottom:8px">
+<select id="memberSelect" size="6" style="width:100%"><option value="">Loading members...</option></select>
 <button onclick="revealPin()">Reveal PIN</button>
 <div class="status" id="status-pin"></div>
 <div class="results" id="results-pin"></div>
+</div>
+
+<div class="card">
+<h3>➕ Add Member</h3>
+<p>Adds a name to the member directory with a new PIN.</p>
+<input type="text" id="newFirst" placeholder="First name" autocomplete="off" style="width:100%;margin-bottom:8px">
+<input type="text" id="newLast" placeholder="Last name" autocomplete="off" style="width:100%;margin-bottom:8px">
+<select id="newRole" style="width:100%;margin-bottom:8px"><option value="player">Player</option><option value="coach">Coach</option><option value="supporter">Supporter</option></select>
+<button onclick="addMember()">Add member</button>
+<div class="status" id="status-add"></div>
+<div class="results" id="results-add"></div>
 </div>
 </div>
 
@@ -1045,9 +1057,41 @@ async function loadMembers() {
 const res = await fetch(BASE + '/api/members');
 const data = await res.json();
 members = data.members || [];
-document.getElementById('memberSelect').innerHTML = members.map(m =>
-\`<option value="\${m.id}">\${m.last_name}, \${m.first_name}\${m.role ? ' (' + m.role + ')' : ''}</option>\`
-).join('');
+filterMembers();
+}
+
+function memberOptionHtml(m) {
+return '<option value="' + m.id + '">' + m.last_name + ', ' + m.first_name + (m.role ? ' (' + m.role + ')' : '') + '</option>';
+}
+
+// Shows members whose first or last name contains every word typed in the search box.
+function filterMembers() {
+const words = (document.getElementById('memberSearch').value || '').trim().toLowerCase().split(/\\s+/).filter(Boolean);
+const shown = members.filter(m => {
+const name = (m.first_name + ' ' + m.last_name).toLowerCase();
+return words.every(w => name.indexOf(w) !== -1);
+});
+const sel = document.getElementById('memberSelect');
+sel.innerHTML = shown.length ? shown.map(memberOptionHtml).join('') : '<option value="">No matching members</option>';
+}
+
+async function addMember() {
+const first = document.getElementById('newFirst').value;
+const last = document.getElementById('newLast').value;
+const role = document.getElementById('newRole').value;
+showStatus('add', 'Adding...', 'success');
+try {
+const res = await fetch(BASE + '/api/members', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ first_name: first, last_name: last, role: role }) });
+const data = await res.json();
+if (!res.ok) throw new Error(data.error);
+showStatus('add', '✅ Member added', 'success');
+showResults('add', '<div class="pin-reveal"><div class="name">' + data.member.first_name + ' ' + data.member.last_name + '</div><div class="pin">' + data.member.pin + '</div></div>');
+document.getElementById('newFirst').value = '';
+document.getElementById('newLast').value = '';
+await loadMembers();
+} catch (e) {
+showStatus('add', '❌ ' + e.message, 'error');
+}
 }
 
 // ---------- Game day duties grid ----------
@@ -1815,6 +1859,38 @@ return json({ teams: await getTeams(env.DB) });
 if (path === "/api/members" && request.method === "GET") {
 try {
 return json({ members: await getMembers(env.DB) });
+} catch (e) {
+return json({ error: e.message }, 500);
+}
+}
+
+if (path === "/api/members" && request.method === "POST") {
+try {
+const body = await request.json().catch(() => ({}));
+const tidy = (v) => String(v || "").trim().replace(/\s+/g, " ");
+const first = tidy(body.first_name);
+const last = tidy(body.last_name);
+const nameOk = /^\p{L}[\p{L}'’\- ]{0,39}$/u;
+if (!nameOk.test(first) || !nameOk.test(last)) return json({ error: "Enter a first and last name (letters only)." }, 400);
+const role = ["player", "coach", "supporter"].includes(body.role) ? body.role : "player";
+const existing = await env.DB.prepare(
+`SELECT first_name, last_name, pin FROM member_directory WHERE LOWER(first_name) = LOWER(?) AND LOWER(last_name) = LOWER(?)`
+).bind(first, last).first();
+if (existing) return json({ error: existing.first_name + " " + existing.last_name + " is already a member (PIN " + existing.pin + ")." }, 409);
+const { results: pinRows } = await env.DB.prepare(`SELECT pin FROM member_directory`).all();
+const used = new Set(pinRows.map((r) => String(r.pin)));
+const free = [];
+for (let i = 0; i < 10000; i++) {
+const p = String(i).padStart(4, "0");
+if (!used.has(p)) free.push(p);
+}
+if (!free.length) return json({ error: "No PINs left." }, 500);
+const buf = new Uint32Array(1);
+crypto.getRandomValues(buf);
+const pin = free[buf[0] % free.length];
+await env.DB.prepare(`INSERT INTO member_directory (first_name, last_name, pin, role) VALUES (?, ?, ?, ?)`)
+.bind(first, last, pin, role).run();
+return json({ member: { first_name: first, last_name: last, pin: pin, role: role } });
 } catch (e) {
 return json({ error: e.message }, 500);
 }
