@@ -73,7 +73,7 @@ export var SCAN_PAGE = `<!doctype html>
   <h1>Training check-in</h1>
 
   <div class="card" id="qCard">
-    <p class="big" style="margin:0">Did you play last year?</p>
+    <p class="big" style="margin:0">If you dont have a pin, answer this question<br><br>Did you play last year?</p>
     <div class="qbtns">
       <button type="button" id="yesBtn">Yes</button>
       <button type="button" id="noBtn" class="alt">No</button>
