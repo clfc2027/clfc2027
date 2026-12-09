@@ -57,6 +57,8 @@ export var SCAN_PAGE = `<!doctype html>
   .qbtns { display: flex; gap: 10px; margin-top: 12px; }
   .qbtns button { flex: 1; font-size: 1.1rem; padding: 14px; }
   .linkbtn { display: block; width: 100%; margin-top: 12px; background: none; color: var(--blue); padding: 8px; text-decoration: underline; }
+  .pinbtn { display: block; width: 100%; margin-top: 16px; padding: 18px; font-size: 1.25rem; font-weight: 800; color: #fff; background: var(--blue); border: 3px solid #fff; border-radius: 14px; cursor: pointer; animation: pinPulse 1.6s ease-in-out infinite; }
+  @keyframes pinPulse { 0%,100% { box-shadow: 0 0 8px 2px rgba(31,111,214,.55); transform: scale(1); } 50% { box-shadow: 0 0 26px 10px rgba(31,111,214,.95); transform: scale(1.03); } }
   .pop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
   .pop[hidden] { display: none; }
   .pop-box { width: 100%; max-width: 420px; margin: 0; }
@@ -89,7 +91,7 @@ export var SCAN_PAGE = `<!doctype html>
     <p id="out" class="note big" aria-live="polite"></p>
   </div>
 
-  <button type="button" class="linkbtn" id="havePin">I have my PIN</button>
+  <button type="button" class="pinbtn" id="havePin">I have my PIN</button>
   <img src="__BASE__/rego.jpg" alt="Training check-in" style="display:block;width:100%;height:auto;margin-top:16px;border-radius:12px">
 </main>
 
