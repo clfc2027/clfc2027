@@ -969,7 +969,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="status" id="status-duties"></div>
 </div>
 
-<div class="card">
+<div class="card members-card">
 <h3>🔑 Member PIN Lookup</h3>
 <p>Select a member to reveal their PIN so you can forward it on.</p>
 <input type="search" id="memberSearch" placeholder="Start typing a name..." autocomplete="off" oninput="filterMembers()" style="width:100%;margin-bottom:8px">
@@ -979,7 +979,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="results" id="results-pin"></div>
 </div>
 
-<div class="card">
+<div class="card members-card">
 <h3>➕ Add Member</h3>
 <p>Adds a name to the member directory with a new PIN.</p>
 <input type="text" id="newFirst" placeholder="First name" autocomplete="off" style="width:100%;margin-bottom:8px">
@@ -1819,6 +1819,19 @@ if (PASS) tryUnlock(PASS);
 </html>`;
 }
 
+// The admin operations page and the members page are the same dashboard with different parts shown.
+// /admin/members shows only Member PIN Lookup and Add Member; /admin shows everything else.
+function getDashboardView(view) {
+  var html = getDashboard();
+  if (view === "members") {
+    return html
+      .replace("</head>", "<style>#app .card:not(.members-card){display:none!important}</style></head>")
+      .replace("<h1>PlayHQ Admin</h1>", "<h1>Admin Members</h1>")
+      .replace('<a id="backBtn" href="/">← Hub</a>', '<a id="backBtn" href="/admin">← Admin operations</a>');
+  }
+  return html.replace("</head>", "<style>.members-card{display:none!important}</style></head>");
+}
+
 export default {
 async scheduled(event, env, ctx) {
 // Saturday 8am Perth (00:00 UTC Sat) and Friday 10pm Perth (14:00 UTC Fri)
@@ -1833,8 +1846,14 @@ const url = new URL(request.url);
 const path = url.pathname.replace(/^\/admin(?=\/|$)/, "") || "/";
 
 // The login page itself is public; it contains no data.
+if (path === "/members") {
+return new Response(getDashboardView("members"), {
+headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+});
+}
+
 if (path === "/") {
-return new Response(getDashboard(), {
+return new Response(getDashboardView("ops"), {
 headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
 });
 }
